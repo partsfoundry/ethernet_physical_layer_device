@@ -1,0 +1,29 @@
+[package]
+name = "ethernet_physical_layer_device"
+version = "0.1.0-pre.1"
+edition = "2024"
+rust-version = "1.88"
+description = "IEEE 802.3 clause 22 registers, clause 45 autonegotiation reach and link decode for Ethernet physical layer devices, proven with Kani"
+license = "(MIT OR Apache-2.0) AND BSD-2-Clause"
+repository = "https://github.com/partsfoundry/ethernet_physical_layer_device"
+documentation = "https://docs.rs/ethernet_physical_layer_device"
+readme = "README.md"
+keywords = ["ethernet", "phy", "mdio", "no-std", "kani"]
+categories = ["no-std", "embedded", "network-programming", "hardware-support"]
+publish = false     # held until the maintainers decide the first release
+
+[lints.rust]
+# `cfg(kani)` is set by the Kani model checker.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+unsafe_op_in_unsafe_fn = "warn"
+missing_docs = "warn"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "warn"
+cast_ptr_alignment = "warn"
+ptr_as_ptr = "warn"
+semicolon_if_nothing_returned = "warn"
+manual_let_else = "warn"
+doc_markdown = "warn"
+
+[dependencies]
