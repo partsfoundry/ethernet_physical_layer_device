@@ -95,8 +95,8 @@ pub const AUTONEGOTIATION_MANAGEABLE_DEVICE: ManageableDeviceAddress =
     ManageableDeviceAddress::new(7).unwrap();
 
 /// **MultiGBASE-T autonegotiation control register 1**, the standard's `MultiGBASE-T AN control 1`
-/// (register 32 of the autonegotiation device; name from NetBSD's `sys/dev/mii/mdio.h` of NetBSD
-/// 10, which its development branch has since renamed).
+/// (register 32 of the autonegotiation device; name from `sys/dev/mii/mdio.h` of NetBSD 10, which
+/// NetBSD's development branch has since renamed).
 #[doc(alias = "MDIO_AN_10GTANCTRL")]
 pub const AUTONEGOTIATION_CONTROL_1_MULTIGBASE_T_REGISTER: ClauseFortyFiveRegister =
     ClauseFortyFiveRegister::new(32);
@@ -1410,8 +1410,8 @@ impl RegisterValue for ExtendedStatus {
 
 /// **MultiGBASE-T autonegotiation control 1 register value**, the standard's
 /// `MultiGBASE-T AN control 1` register, register 32 of the autonegotiation device
-/// (`MDIO_AN_10GTANCTRL` in NetBSD's `sys/dev/mii/mdio.h` of NetBSD 10, which its development
-/// branch has since renamed).
+/// (`MDIO_AN_10GTANCTRL` in `sys/dev/mii/mdio.h` of NetBSD 10, which NetBSD's development branch
+/// has since renamed).
 #[doc(alias = "MultiGBASE-T AN control 1")]
 #[doc(alias = "MDIO_AN_10GTANCTRL")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
