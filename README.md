@@ -10,14 +10,14 @@ The registers and the link decode of an Ethernet physical (PHY) layer device. Th
 registers that autonegotiation needs, and the decode from those registers to a link's speed and
 duplex.
 
-The crate is `no_std` and contains no `unsafe` code. It has no public item yet. This version holds
-the package, its licenses and its checks, and
-[issue 2](https://github.com/partsfoundry/ethernet_physical_layer_device/issues/2) adds the
-registers and the decode.
+The crate is `no_std` and contains no `unsafe` code. This version holds the bus and register
+addresses and one type for each register's value. It has no bus interface, link decode or proof
+harness yet;
+[issue 2](https://github.com/partsfoundry/ethernet_physical_layer_device/issues/2) adds them.
 
 ## EXAMPLES
 
-The crate has no public item to call yet, so the example only links it:
+The crate reads no register over a bus yet, so the example only links it:
 
 ```rust
 use ethernet_physical_layer_device as _;
@@ -25,7 +25,7 @@ use ethernet_physical_layer_device as _;
 
 ## What is proven
 
-Nothing yet. The crate has no code to prove, so it has no proof harness.
+Nothing yet. The crate has no proof harness.
 
 ## Building and testing
 

@@ -3,10 +3,9 @@
 //! The registers are the clause 22 registers of IEEE (Institute of Electrical and Electronics
 //! Engineers) 802.3 and the clause 45 registers that autonegotiation needs, and the decode goes
 //! from those registers to a link's speed and duplex. The crate is `no_std` and contains no
-//! `unsafe` code. It has no public item yet. This version holds the package, its licenses and its
-//! checks, and
-//! [issue 2](https://github.com/partsfoundry/ethernet_physical_layer_device/issues/2) adds the
-//! registers and the decode.
+//! `unsafe` code. This version holds the bus and register addresses and one type for each
+//! register's value. It has no bus interface, link decode or Kani proof harness yet;
+//! [issue 2](https://github.com/partsfoundry/ethernet_physical_layer_device/issues/2) adds them.
 //!
 //! Name: ratified 2026-12-08 (UTC).
 //!
@@ -51,28 +50,29 @@
 #![no_std]
 #![deny(unsafe_code)]
 
-#[cfg(test)]
-mod tests {
-    /// The lines of the BSD-2-Clause notice in `source`, without the documentation comment prefix.
-    fn notice(source: &str) -> impl Iterator<Item = &str> {
-        source
-            .lines()
-            .map(|line| {
-                line.strip_prefix("//! ")
-                    .or_else(|| (line == "//!").then_some(""))
-                    .unwrap_or(line)
-            })
-            .skip_while(|line| *line != "SPDX-License-Identifier: BSD-2-Clause")
-            .take_while(|line| *line != "```")
-    }
+mod address;
+mod registers;
 
-    /// The BSD-2-Clause notice in the README and the one in the crate documentation are the same
-    /// text, line by line, and neither extraction comes back empty.
-    #[test]
-    fn readme_and_crate_documentation_carry_the_same_notice() {
-        let readme = include_str!("../README.md");
-        let crate_documentation = include_str!("lib.rs");
-        assert!(notice(readme).count() > 20);
-        assert!(notice(readme).eq(notice(crate_documentation)));
-    }
-}
+pub use address::{
+    ClauseFortyFiveRegister, ClauseTwentyTwoRegister, ManageableDeviceAddress,
+    PhysicalLayerDeviceBusAddress,
+};
+pub use registers::{
+    AUTONEGOTIATION_ADVERTISEMENT_REGISTER, AUTONEGOTIATION_CONTROL_1_MULTIGBASE_T_REGISTER,
+    AUTONEGOTIATION_EXPANSION_REGISTER, AUTONEGOTIATION_LINK_PARTNER_ABILITY_REGISTER,
+    AUTONEGOTIATION_MANAGEABLE_DEVICE, AutonegotiationAdvertisement,
+    AutonegotiationControl1MultiGBaseT, AutonegotiationExpansion,
+    AutonegotiationLinkPartnerAbility, BASIC_MODE_CONTROL_REGISTER, BASIC_MODE_STATUS_REGISTER,
+    BasicModeControl, BasicModeStatus, CONTROL_1000BASE_T_REGISTER, Control1000BaseT,
+    EXTENDED_STATUS_REGISTER, ExtendedStatus, MANAGEABLE_DEVICE_ACCESS_ADDRESS_DATA_REGISTER,
+    MANAGEABLE_DEVICE_ACCESS_CONTROL_REGISTER, PHYSICAL_LAYER_DEVICE_ID_1_REGISTER,
+    PHYSICAL_LAYER_DEVICE_ID_2_REGISTER, PhysicalLayerDeviceId, PortType, ProtocolSelector,
+    RegisterLocation, RegisterValue, Role, STATUS_1000BASE_T_REGISTER, SpeedSelection,
+    Status1000BaseT, TestMode, WritableRegisterValue,
+};
+
+#[cfg(test)]
+extern crate std;
+
+#[cfg(test)]
+mod tests;
