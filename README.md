@@ -56,8 +56,9 @@ and exits 0, which is the expected answer until the crate has a harness.
 ## BUGS
 
 - The crate decodes no link yet.
-- A clause 45 access that fails partway leaves register 13 as it was: the write of 0 that ends the
-  sequence is not sent.
+- A clause 45 access that fails partway does not restore register 13. The write of 0 that ends the
+  sequence is not sent, so the register can still select the device and function of the failed
+  access.
 - It is not on crates.io, so a user depends on it by git revision.
 
 ## Minimum Rust version

@@ -226,7 +226,8 @@ pub fn modify_register<T: WritableRegisterValue, B: ManagementDataIo + ?Sized>(
 ///
 /// # Errors
 ///
-/// The error of the first of the five calls that fails. No later call is made.
+/// The error of the first of the five calls that fails. No later call is made. Register 13 is not
+/// restored, so it can still select the device and function of the failed access.
 pub fn read_through_access_window<B: ManagementDataIo + ?Sized>(
     bus: &mut B,
     bus_address: PhysicalLayerDeviceBusAddress,
@@ -252,7 +253,8 @@ pub fn read_through_access_window<B: ManagementDataIo + ?Sized>(
 ///
 /// # Errors
 ///
-/// The error of the first of the five calls that fails. No later call is made.
+/// The error of the first of the five calls that fails. No later call is made. Register 13 is not
+/// restored, so it can still select the device and function of the failed access.
 pub fn write_through_access_window<B: ManagementDataIo + ?Sized>(
     bus: &mut B,
     bus_address: PhysicalLayerDeviceBusAddress,
