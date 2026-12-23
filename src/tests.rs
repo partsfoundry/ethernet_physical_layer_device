@@ -1,7 +1,10 @@
 //! The tests, written against the literal bit positions of the standard's register tables.
 
+use std::vec::Vec;
+
 use ethernet_link_state::MegabitsPerSecond;
 
+use crate::registers::{ManageableDeviceAccessControl, ManageableDeviceAccessFunction};
 use crate::{
     AUTONEGOTIATION_ADVERTISEMENT_REGISTER, AUTONEGOTIATION_CONTROL_1_MULTIGBASE_T_REGISTER,
     AUTONEGOTIATION_EXPANSION_REGISTER, AUTONEGOTIATION_LINK_PARTNER_ABILITY_REGISTER,
@@ -15,6 +18,10 @@ use crate::{
     PHYSICAL_LAYER_DEVICE_ID_2_REGISTER, PhysicalLayerDeviceBusAddress, PhysicalLayerDeviceId,
     PortType, ProtocolSelector, RegisterLocation, RegisterValue, Role, STATUS_1000BASE_T_REGISTER,
     SpeedSelection, Status1000BaseT, TestMode, WritableRegisterValue,
+};
+use crate::{
+    ManagementDataIo, modify_register, read_register, read_through_access_window, write_register,
+    write_through_access_window,
 };
 
 /// The lines of the BSD-2-Clause notice in `source`, without the documentation comment prefix.
@@ -102,7 +109,8 @@ fn every_register_keeps_every_word() {
         Control1000BaseT,
         Status1000BaseT,
         ExtendedStatus,
-        AutonegotiationControl1MultiGBaseT
+        AutonegotiationControl1MultiGBaseT,
+        ManageableDeviceAccessControl
     );
 }
 
@@ -147,6 +155,10 @@ fn every_register_type_has_its_location() {
     assert_eq!(Control1000BaseT::LOCATION, clause_twenty_two(9));
     assert_eq!(Status1000BaseT::LOCATION, clause_twenty_two(10));
     assert_eq!(ExtendedStatus::LOCATION, clause_twenty_two(15));
+    assert_eq!(
+        ManageableDeviceAccessControl::LOCATION,
+        clause_twenty_two(13)
+    );
     assert_eq!(
         AutonegotiationControl1MultiGBaseT::LOCATION,
         RegisterLocation::ManageableDevice(
@@ -511,4 +523,448 @@ fn physical_layer_device_id_fields() {
     assert_eq!(ones.organizationally_unique_id(), 0x00fc_ffff);
     assert_eq!(ones.model_number(), 0x3f);
     assert_eq!(ones.revision_number(), 0xf);
+}
+
+#[test]
+fn manageable_device_access_function_values() {
+    let values = [
+        (0x0000, ManageableDeviceAccessFunction::Address),
+        (0x4000, ManageableDeviceAccessFunction::DataNoPostIncrement),
+        (
+            0x8000,
+            ManageableDeviceAccessFunction::DataPostIncrementOnReadAndWrite,
+        ),
+        (
+            0xc000,
+            ManageableDeviceAccessFunction::DataPostIncrementOnWriteOnly,
+        ),
+    ];
+    for (bits, value) in values {
+        for rest in [0x0000, 0x3fff] {
+            let word = ManageableDeviceAccessControl::from_bits(rest | bits);
+            assert_eq!(word.access_function(), value);
+        }
+        for start in [0x0000, 0xffff] {
+            let word = ManageableDeviceAccessControl::from_bits(start).with_access_function(value);
+            assert_eq!(word.to_bits(), (start & 0x3fff) | bits);
+        }
+    }
+}
+
+#[test]
+fn manageable_device_access_device_numbers() {
+    for number in [0_u8, 31] {
+        let device = ManageableDeviceAddress::new(number).unwrap();
+        for rest in [0x0000, 0xffe0] {
+            let word = ManageableDeviceAccessControl::from_bits(rest | u16::from(number));
+            assert_eq!(word.device_address(), device);
+        }
+        for start in [0x0000, 0xffff] {
+            let word = ManageableDeviceAccessControl::from_bits(start).with_device_address(device);
+            assert_eq!(word.to_bits(), (start & 0xffe0) | u16::from(number));
+        }
+    }
+}
+
+/// One call of a bus, with its arguments as numbers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Call {
+    /// A clause 22 read: bus address and register.
+    Read(u8, u8),
+    /// A clause 22 write: bus address, register and word.
+    Write(u8, u8, u16),
+}
+
+/// The error of a fake bus: the number of the call that failed, counted from 1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Failure(usize);
+
+/// A bus that records every call, answers every read with one word, and can fail at one call.
+#[derive(Default)]
+struct FakeBus {
+    calls: Vec<Call>,
+    answer: u16,
+    failing_call: Option<usize>,
+}
+
+impl FakeBus {
+    fn answering(answer: u16) -> Self {
+        Self {
+            answer,
+            ..Self::default()
+        }
+    }
+
+    fn failing_at(call: usize) -> Self {
+        Self {
+            failing_call: Some(call),
+            ..Self::default()
+        }
+    }
+
+    fn record(&mut self, call: Call) -> Result<(), Failure> {
+        self.calls.push(call);
+        if self.failing_call == Some(self.calls.len()) {
+            Err(Failure(self.calls.len()))
+        } else {
+            Ok(())
+        }
+    }
+}
+
+impl ManagementDataIo for FakeBus {
+    type Error = Failure;
+
+    fn read(
+        &mut self,
+        bus_address: PhysicalLayerDeviceBusAddress,
+        register: ClauseTwentyTwoRegister,
+    ) -> Result<u16, Failure> {
+        self.record(Call::Read(bus_address.get(), register.get()))?;
+        Ok(self.answer)
+    }
+
+    fn write(
+        &mut self,
+        bus_address: PhysicalLayerDeviceBusAddress,
+        register: ClauseTwentyTwoRegister,
+        value: u16,
+    ) -> Result<(), Failure> {
+        self.record(Call::Write(bus_address.get(), register.get(), value))
+    }
+}
+
+fn bus_address(number: u8) -> PhysicalLayerDeviceBusAddress {
+    PhysicalLayerDeviceBusAddress::new(number).unwrap()
+}
+
+fn manageable_device(number: u8) -> ManageableDeviceAddress {
+    ManageableDeviceAddress::new(number).unwrap()
+}
+
+/// The five calls of a window read on the physical layer device at `bus`.
+fn window_read(bus: u8, selecting_word: u16, register: u16, data_word: u16) -> [Call; 5] {
+    [
+        Call::Write(bus, 13, selecting_word),
+        Call::Write(bus, 14, register),
+        Call::Write(bus, 13, data_word),
+        Call::Read(bus, 14),
+        Call::Write(bus, 13, 0),
+    ]
+}
+
+/// The five calls of a window write on the physical layer device at `bus`.
+fn window_write(
+    bus: u8,
+    selecting_word: u16,
+    register: u16,
+    data_word: u16,
+    value: u16,
+) -> [Call; 5] {
+    [
+        Call::Write(bus, 13, selecting_word),
+        Call::Write(bus, 14, register),
+        Call::Write(bus, 13, data_word),
+        Call::Write(bus, 14, value),
+        Call::Write(bus, 13, 0),
+    ]
+}
+
+/// Bus address, device, register, and the register 13 words that select the register number and the data.
+const WINDOWS: [(u8, u8, u16, u16, u16); 3] = [
+    (3, 7, 32, 0x0007, 0x4007),
+    (0, 1, 0x0000, 0x0001, 0x4001),
+    (31, 31, 0xffff, 0x001f, 0x401f),
+];
+
+#[test]
+fn window_read_makes_five_calls() {
+    for (bus, device, register, selecting_word, data_word) in WINDOWS {
+        let mut fake = FakeBus::answering(0xbeef);
+        let value = read_through_access_window(
+            &mut fake,
+            bus_address(bus),
+            manageable_device(device),
+            ClauseFortyFiveRegister::new(register),
+        );
+        assert_eq!(value, Ok(0xbeef));
+        assert_eq!(
+            fake.calls,
+            window_read(bus, selecting_word, register, data_word)
+        );
+    }
+}
+
+#[test]
+fn window_write_makes_five_calls() {
+    for (bus, device, register, selecting_word, data_word) in WINDOWS {
+        let mut fake = FakeBus::default();
+        let result = write_through_access_window(
+            &mut fake,
+            bus_address(bus),
+            manageable_device(device),
+            ClauseFortyFiveRegister::new(register),
+            0x1234,
+        );
+        assert_eq!(result, Ok(()));
+        assert_eq!(
+            fake.calls,
+            window_write(bus, selecting_word, register, data_word, 0x1234)
+        );
+    }
+}
+
+#[test]
+fn window_read_stops_at_the_first_failed_call() {
+    for call in 1..=5 {
+        let mut fake = FakeBus::failing_at(call);
+        let value = read_through_access_window(
+            &mut fake,
+            bus_address(3),
+            manageable_device(7),
+            ClauseFortyFiveRegister::new(32),
+        );
+        assert_eq!(value, Err(Failure(call)));
+        assert_eq!(fake.calls, window_read(3, 0x0007, 32, 0x4007)[..call]);
+    }
+}
+
+#[test]
+fn window_write_stops_at_the_first_failed_call() {
+    for call in 1..=5 {
+        let mut fake = FakeBus::failing_at(call);
+        let result = write_through_access_window(
+            &mut fake,
+            bus_address(3),
+            manageable_device(7),
+            ClauseFortyFiveRegister::new(32),
+            0x1234,
+        );
+        assert_eq!(result, Err(Failure(call)));
+        assert_eq!(
+            fake.calls,
+            window_write(3, 0x0007, 32, 0x4007, 0x1234)[..call]
+        );
+    }
+}
+
+#[test]
+fn provided_methods_run_the_window() {
+    let device = manageable_device(7);
+    let register = ClauseFortyFiveRegister::new(32);
+    let mut fake = FakeBus::answering(0xbeef);
+    let value = fake.read_manageable_device_register(bus_address(3), device, register);
+    assert_eq!(value, Ok(0xbeef));
+    assert_eq!(fake.calls, window_read(3, 0x0007, 32, 0x4007));
+    let mut fake = FakeBus::default();
+    let result = fake.write_manageable_device_register(bus_address(3), device, register, 0x1234);
+    assert_eq!(result, Ok(()));
+    assert_eq!(fake.calls, window_write(3, 0x0007, 32, 0x4007, 0x1234));
+}
+
+/// One call of a bus that overrides the clause 45 methods.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum OverridingCall {
+    Plain(Call),
+    /// A clause 45 read: bus address, device and register.
+    ManageableDeviceRead(u8, u8, u16),
+    /// A clause 45 write: bus address, device, register and word.
+    ManageableDeviceWrite(u8, u8, u16, u16),
+}
+
+/// A bus that overrides both provided methods.
+#[derive(Default)]
+struct OverridingBus {
+    calls: Vec<OverridingCall>,
+}
+
+impl ManagementDataIo for OverridingBus {
+    type Error = Failure;
+
+    fn read(
+        &mut self,
+        bus_address: PhysicalLayerDeviceBusAddress,
+        register: ClauseTwentyTwoRegister,
+    ) -> Result<u16, Failure> {
+        let call = Call::Read(bus_address.get(), register.get());
+        self.calls.push(OverridingCall::Plain(call));
+        Ok(0x1111)
+    }
+
+    fn write(
+        &mut self,
+        bus_address: PhysicalLayerDeviceBusAddress,
+        register: ClauseTwentyTwoRegister,
+        value: u16,
+    ) -> Result<(), Failure> {
+        let call = Call::Write(bus_address.get(), register.get(), value);
+        self.calls.push(OverridingCall::Plain(call));
+        Ok(())
+    }
+
+    fn read_manageable_device_register(
+        &mut self,
+        bus_address: PhysicalLayerDeviceBusAddress,
+        device: ManageableDeviceAddress,
+        register: ClauseFortyFiveRegister,
+    ) -> Result<u16, Failure> {
+        self.calls.push(OverridingCall::ManageableDeviceRead(
+            bus_address.get(),
+            device.get(),
+            register.get(),
+        ));
+        Ok(0x2222)
+    }
+
+    fn write_manageable_device_register(
+        &mut self,
+        bus_address: PhysicalLayerDeviceBusAddress,
+        device: ManageableDeviceAddress,
+        register: ClauseFortyFiveRegister,
+        value: u16,
+    ) -> Result<(), Failure> {
+        self.calls.push(OverridingCall::ManageableDeviceWrite(
+            bus_address.get(),
+            device.get(),
+            register.get(),
+            value,
+        ));
+        Ok(())
+    }
+}
+
+/// Calls all four methods of a bus taken by value, so that a borrowed bus goes through the
+/// implementation for `&mut T`.
+fn call_every_method<B: ManagementDataIo<Error = Failure>>(mut bus: B) {
+    let register = ClauseTwentyTwoRegister::new(4).unwrap();
+    let device = manageable_device(7);
+    let extended = ClauseFortyFiveRegister::new(32);
+    assert_eq!(bus.read(bus_address(3), register), Ok(0x1111));
+    assert_eq!(bus.write(bus_address(3), register, 0x1234), Ok(()));
+    let value = bus.read_manageable_device_register(bus_address(3), device, extended);
+    assert_eq!(value, Ok(0x2222));
+    let result = bus.write_manageable_device_register(bus_address(3), device, extended, 0x5678);
+    assert_eq!(result, Ok(()));
+}
+
+#[test]
+fn borrowed_buses_forward_every_method() {
+    let expected = [
+        OverridingCall::Plain(Call::Read(3, 4)),
+        OverridingCall::Plain(Call::Write(3, 4, 0x1234)),
+        OverridingCall::ManageableDeviceRead(3, 7, 32),
+        OverridingCall::ManageableDeviceWrite(3, 7, 32, 0x5678),
+    ];
+
+    let mut bus = OverridingBus::default();
+    call_every_method(&mut bus);
+    assert_eq!(bus.calls, expected);
+
+    let mut bus = OverridingBus::default();
+    call_every_method(&mut &mut bus);
+    assert_eq!(bus.calls, expected);
+
+    let mut bus = OverridingBus::default();
+    let dynamic: &mut dyn ManagementDataIo<Error = Failure> = &mut bus;
+    call_every_method(dynamic);
+    assert_eq!(bus.calls, expected);
+}
+
+#[test]
+fn typed_helpers_call_the_overridden_methods() {
+    let mut bus = OverridingBus::default();
+    let value = modify_register(
+        &mut bus,
+        bus_address(3),
+        |value: AutonegotiationControl1MultiGBaseT| value.with_10gbase_t(true),
+    );
+    assert_eq!(value.map(|value| value.to_bits()), Ok(0x3222));
+    assert_eq!(
+        bus.calls,
+        [
+            OverridingCall::ManageableDeviceRead(3, 7, 32),
+            OverridingCall::ManageableDeviceWrite(3, 7, 32, 0x3222),
+        ]
+    );
+}
+
+#[test]
+fn typed_access_to_a_clause_22_register() {
+    let mut fake = FakeBus::answering(0x0100);
+    let value: Result<BasicModeControl, _> = read_register(&mut fake, bus_address(3));
+    assert_eq!(value, Ok(BasicModeControl::from_bits(0x0100)));
+    assert_eq!(fake.calls, [Call::Read(3, 0)]);
+
+    let mut fake = FakeBus::default();
+    let result = write_register(
+        &mut fake,
+        bus_address(3),
+        BasicModeControl::from_bits(0x8001),
+    );
+    assert_eq!(result, Ok(()));
+    assert_eq!(fake.calls, [Call::Write(3, 0, 0x8001)]);
+
+    let mut fake = FakeBus::answering(0x0100);
+    let value = modify_register(&mut fake, bus_address(3), |value: BasicModeControl| {
+        value.with_reset(true)
+    });
+    assert_eq!(value, Ok(BasicModeControl::from_bits(0x8100)));
+    assert_eq!(fake.calls, [Call::Read(3, 0), Call::Write(3, 0, 0x8100)]);
+}
+
+#[test]
+fn typed_access_to_a_clause_45_register() {
+    type Control = AutonegotiationControl1MultiGBaseT;
+
+    let mut fake = FakeBus::answering(0x0001);
+    let value: Result<Control, _> = read_register(&mut fake, bus_address(3));
+    assert_eq!(value, Ok(Control::from_bits(0x0001)));
+    assert_eq!(fake.calls, window_read(3, 0x0007, 32, 0x4007));
+
+    let mut fake = FakeBus::default();
+    let result = write_register(&mut fake, bus_address(3), Control::from_bits(0x8001));
+    assert_eq!(result, Ok(()));
+    assert_eq!(fake.calls, window_write(3, 0x0007, 32, 0x4007, 0x8001));
+
+    let mut fake = FakeBus::answering(0x0001);
+    let value = modify_register(&mut fake, bus_address(3), |value: Control| {
+        value.with_10gbase_t(true)
+    });
+    assert_eq!(value, Ok(Control::from_bits(0x1001)));
+    let mut expected = Vec::from(window_read(3, 0x0007, 32, 0x4007));
+    expected.extend(window_write(3, 0x0007, 32, 0x4007, 0x1001));
+    assert_eq!(fake.calls, expected);
+}
+
+/// Every failed call of typed access to `T`, whose read and write each take `calls` calls of the
+/// bus: the error is returned, and after a failed read nothing is written.
+fn check_failures_of_typed_access<T>(calls: usize)
+where
+    T: WritableRegisterValue + core::fmt::Debug + PartialEq,
+{
+    for call in 1..=calls {
+        let mut fake = FakeBus::failing_at(call);
+        let value: Result<T, _> = read_register(&mut fake, bus_address(3));
+        assert_eq!(value, Err(Failure(call)));
+
+        let mut fake = FakeBus::failing_at(call);
+        let value = modify_register(&mut fake, bus_address(3), |value: T| value);
+        assert_eq!(value, Err(Failure(call)));
+        assert_eq!(fake.calls.len(), call);
+
+        let mut fake = FakeBus::failing_at(call);
+        let result = write_register(&mut fake, bus_address(3), T::from_bits(0));
+        assert_eq!(result, Err(Failure(call)));
+
+        let mut fake = FakeBus::failing_at(calls + call);
+        let value = modify_register(&mut fake, bus_address(3), |value: T| value);
+        assert_eq!(value, Err(Failure(calls + call)));
+        assert_eq!(fake.calls.len(), calls + call);
+    }
+}
+
+#[test]
+fn typed_access_returns_a_failed_call() {
+    check_failures_of_typed_access::<BasicModeControl>(1);
+    check_failures_of_typed_access::<AutonegotiationControl1MultiGBaseT>(5);
 }

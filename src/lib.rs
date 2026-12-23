@@ -4,7 +4,9 @@
 //! Engineers) 802.3 and the clause 45 registers that autonegotiation needs, and the decode goes
 //! from those registers to a link's speed and duplex. The crate is `no_std` and contains no
 //! `unsafe` code. This version holds the bus and register addresses and typed values for the
-//! registers it decodes. It has no bus interface, link decode or Kani proof harness yet;
+//! registers it decodes, the trait a driver implements for its management data input/output (MDIO)
+//! bus, typed reads and writes of those registers, and the access window that reaches clause 45
+//! registers through clause 22. It has no link decode or Kani proof harness yet;
 //! [issue 2](https://github.com/partsfoundry/ethernet_physical_layer_device/issues/2) adds them.
 //!
 //! Name: ratified 2026-12-08 (UTC).
@@ -51,11 +53,16 @@
 #![deny(unsafe_code)]
 
 mod address;
+mod bus;
 mod registers;
 
 pub use address::{
     ClauseFortyFiveRegister, ClauseTwentyTwoRegister, ManageableDeviceAddress,
     PhysicalLayerDeviceBusAddress,
+};
+pub use bus::{
+    ManagementDataIo, modify_register, read_register, read_through_access_window, write_register,
+    write_through_access_window,
 };
 pub use registers::{
     AUTONEGOTIATION_ADVERTISEMENT_REGISTER, AUTONEGOTIATION_CONTROL_1_MULTIGBASE_T_REGISTER,
