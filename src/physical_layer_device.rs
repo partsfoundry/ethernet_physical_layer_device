@@ -74,8 +74,11 @@ pub fn restart_autonegotiation<B: ManagementDataIo + ?Sized>(
     Ok(())
 }
 
-/// **Link of the device** at `bus_address`: its speed and duplex, or down, as OpenBSD's
-/// `ukphy_status` (`sys/dev/mii/ukphy_subr.c`) decodes them.
+/// **Link of the device** at `bus_address`: its speed and duplex, or down. The decode follows
+/// OpenBSD's `ukphy_status` (`sys/dev/mii/ukphy_subr.c`) and differs from it in three ways. With
+/// autonegotiation off it reports what register 0 selects, not the configured media. It keeps the
+/// second read of register 1 and does not combine the two. It has a rule for a device whose
+/// abilities are 1000BASE-X and no other.
 ///
 /// It reads register 1 twice and keeps the second, then registers 0, 4 and 5. It reads register 15
 /// only when register 1 reports extended status, and registers 9 and then 10 only when register 15
