@@ -1497,9 +1497,8 @@ impl WritableRegisterValue for AutonegotiationControl1MultiGBaseT {}
 /// **Access function** of register 13, bits 15 and 14: what register 14 stands for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum ManageableDeviceAccessFunction {
-    /// **Address** (Address, `MMDACR_FN_ADDRESS` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and
-    /// NetBSD): register 14 holds the clause 45 register address.
-    #[doc(alias = "clause 45 register number")]
+    /// **Address**: register 14 holds the clause 45 register address (`MMDACR_FN_ADDRESS` in
+    /// `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD).
     Address,
     /// **Data with no post increment**: register 14 holds the register's word
     /// (`MMDACR_FN_DATANPI` in `sys/dev/mii/mii.h` of OpenBSD and FreeBSD, `MMDACR_FN_DATA` in
@@ -1569,9 +1568,8 @@ impl ManageableDeviceAccessControl {
         Self(replace(self.0, 0xc000, bits))
     }
 
-    /// **Device address** (`device_address`, the term of IEEE 802.3 for bits 4 to 0;
-    /// `MMDACR_DADDRMASK` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD).
-    #[doc(alias = "manageable device number")]
+    /// **Device address** (bits 4 to 0; `MMDACR_DADDRMASK` in `sys/dev/mii/mii.h` of OpenBSD,
+    /// FreeBSD and NetBSD).
     #[cfg_attr(
         not(test),
         expect(
@@ -1582,12 +1580,11 @@ impl ManageableDeviceAccessControl {
     #[must_use]
     pub const fn device_address(self) -> ManageableDeviceAddress {
         // Five bits are at most 31, so the number is always an address.
-        ManageableDeviceAddress::new(self.0.to_le_bytes()[0] & 0x1f).unwrap()
+        ManageableDeviceAddress::new((self.0 & 0x001f) as u8).unwrap()
     }
 
-    /// **Device address** (`with_device_address`, the term of IEEE 802.3 for bits 4 to 0): this
-    /// value with the address replaced and every other bit as found.
-    #[doc(alias = "with manageable device number")]
+    /// **Device address** (bits 4 to 0): this value with the address replaced and every other bit
+    /// as found.
     #[must_use]
     pub const fn with_device_address(self, value: ManageableDeviceAddress) -> Self {
         Self(replace(self.0, 0x001f, value.get() as u16))
