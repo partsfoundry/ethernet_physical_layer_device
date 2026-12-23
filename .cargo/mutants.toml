@@ -1,0 +1,2 @@
+# `#[cfg(kani)]` code is not compiled by `cargo test`, so no test can see a mutant of it.
+exclude_re = ['(replace | in )verification::']

@@ -2,9 +2,13 @@
 
 use std::vec::Vec;
 
-use ethernet_link_state::MegabitsPerSecond;
+use ethernet_link_state::{Duplex, Link, MegabitsPerSecond, Up};
 
-use crate::registers::{ManageableDeviceAccessControl, ManageableDeviceAccessFunction};
+use crate::link::link_from_registers;
+use crate::registers::{
+    ManageableDeviceAccessControl, ManageableDeviceAccessFunction, PhysicalLayerDeviceIdRegister1,
+    PhysicalLayerDeviceIdRegister2,
+};
 use crate::{
     AUTONEGOTIATION_ADVERTISEMENT_REGISTER, AUTONEGOTIATION_CONTROL_1_MULTIGBASE_T_REGISTER,
     AUTONEGOTIATION_EXPANSION_REGISTER, AUTONEGOTIATION_LINK_PARTNER_ABILITY_REGISTER,
@@ -23,6 +27,7 @@ use crate::{
     ManagementDataIo, modify_register, read_register, read_through_access_window, write_register,
     write_through_access_window,
 };
+use crate::{is_link_up, physical_layer_device_id, read_link, restart_autonegotiation};
 
 /// The lines of the BSD-2-Clause notice in `source`, without the documentation comment prefix.
 fn notice(source: &str) -> impl Iterator<Item = &str> {
@@ -112,6 +117,8 @@ fn every_register_keeps_every_word() {
         AutonegotiationControl1MultiGBaseT,
         ManageableDeviceAccessControl
     );
+    check_every_word_through_the_trait::<PhysicalLayerDeviceIdRegister1>();
+    check_every_word_through_the_trait::<PhysicalLayerDeviceIdRegister2>();
 }
 
 #[test]
@@ -165,6 +172,14 @@ fn every_register_type_has_its_location() {
             ManageableDeviceAddress::new(7).unwrap(),
             ClauseFortyFiveRegister::new(32),
         )
+    );
+    assert_eq!(
+        PhysicalLayerDeviceIdRegister1::LOCATION,
+        clause_twenty_two(2)
+    );
+    assert_eq!(
+        PhysicalLayerDeviceIdRegister2::LOCATION,
+        clause_twenty_two(3)
     );
 }
 
@@ -579,11 +594,15 @@ enum Call {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Failure(usize);
 
-/// A bus that records every call, answers every read with one word, and can fail at one call.
+/// A bus that records every call and can fail at one call. A read of a register in `words`
+/// answers its word and any other read answers `answer`. The first read of register 1 answers
+/// `latched_status` when it is set, as a bit that latches low does.
 #[derive(Default)]
 struct FakeBus {
     calls: Vec<Call>,
     answer: u16,
+    words: Vec<(u8, u16)>,
+    latched_status: Option<u16>,
     failing_call: Option<usize>,
 }
 
@@ -620,8 +639,15 @@ impl ManagementDataIo for FakeBus {
         bus_address: PhysicalLayerDeviceBusAddress,
         register: ClauseTwentyTwoRegister,
     ) -> Result<u16, Failure> {
-        self.record(Call::Read(bus_address.get(), register.get()))?;
-        Ok(self.answer)
+        let number = register.get();
+        self.record(Call::Read(bus_address.get(), number))?;
+        if number == 1
+            && let Some(word) = self.latched_status.take()
+        {
+            return Ok(word);
+        }
+        let word = self.words.iter().find(|(register, _)| *register == number);
+        Ok(word.map_or(self.answer, |&(_, word)| word))
     }
 
     fn write(
@@ -967,4 +993,367 @@ where
 fn typed_access_returns_a_failed_call() {
     check_failures_of_typed_access::<BasicModeControl>(1);
     check_failures_of_typed_access::<AutonegotiationControl1MultiGBaseT>(5);
+}
+
+#[test]
+fn physical_layer_device_id_reads_registers_2_and_3() {
+    let mut fake = FakeBus {
+        words: Vec::from([(2, 0x4f51), (3, 0xe91b)]),
+        ..FakeBus::default()
+    };
+    let id = physical_layer_device_id(&mut fake, bus_address(3)).unwrap();
+    assert_eq!(fake.calls, [Call::Read(3, 2), Call::Read(3, 3)]);
+    assert_eq!(id.to_bits(), 0x4f51_e91b);
+    assert_eq!(id.organizationally_unique_id(), 0x00c8_2b5e);
+    assert_eq!(id.model_number(), 0x11);
+    assert_eq!(id.revision_number(), 0xb);
+
+    for call in 1..=2 {
+        let mut fake = FakeBus::failing_at(call);
+        let id = physical_layer_device_id(&mut fake, bus_address(3));
+        assert_eq!(id, Err(Failure(call)));
+        assert_eq!(fake.calls.len(), call);
+    }
+}
+
+#[test]
+fn is_link_up_drops_the_first_read() {
+    for (latched, current, expected) in [(0x0000, 0x0004, true), (0x0004, 0x0000, false)] {
+        let mut fake = FakeBus {
+            latched_status: Some(latched),
+            ..FakeBus::answering(current)
+        };
+        assert_eq!(is_link_up(&mut fake, bus_address(3)), Ok(expected));
+        assert_eq!(fake.calls, [Call::Read(3, 1), Call::Read(3, 1)]);
+    }
+
+    for call in 1..=2 {
+        let mut fake = FakeBus::failing_at(call);
+        assert_eq!(is_link_up(&mut fake, bus_address(3)), Err(Failure(call)));
+        assert_eq!(fake.calls.len(), call);
+    }
+}
+
+#[test]
+fn restart_autonegotiation_keeps_every_other_bit() {
+    for (before, after) in [(0x0000, 0x1200), (0xffff, 0xf3ff)] {
+        let mut fake = FakeBus::answering(before);
+        assert_eq!(restart_autonegotiation(&mut fake, bus_address(3)), Ok(()));
+        assert_eq!(fake.calls, [Call::Read(3, 0), Call::Write(3, 0, after)]);
+    }
+
+    for call in 1..=2 {
+        let mut fake = FakeBus::failing_at(call);
+        let result = restart_autonegotiation(&mut fake, bus_address(3));
+        assert_eq!(result, Err(Failure(call)));
+        assert_eq!(fake.calls.len(), call);
+    }
+}
+
+/// The words of the seven registers that the link decode takes.
+#[derive(Debug, Clone, Copy)]
+struct LinkWords {
+    status: u16,
+    control: u16,
+    advertisement: u16,
+    partner: u16,
+    extended: u16,
+    control_1000base_t: u16,
+    status_1000base_t: u16,
+}
+
+/// A device whose two ends offer every speed, with autonegotiation on and complete.
+const GIGABIT: LinkWords = LinkWords {
+    // 100BASE-X and 10, extended status, autonegotiation complete and link.
+    status: 0x7924,
+    control: 0x1000,
+    advertisement: 0x01e1,
+    partner: 0x01e1,
+    extended: 0x3000,
+    control_1000base_t: 0x0300,
+    status_1000base_t: 0x0c00,
+};
+
+/// Extended status, autonegotiation complete and link, with no other ability.
+const BARE_STATUS: u16 = 0x0124;
+
+impl LinkWords {
+    fn bus(self) -> FakeBus {
+        FakeBus {
+            words: Vec::from([
+                (1, self.status),
+                (0, self.control),
+                (4, self.advertisement),
+                (5, self.partner),
+                (15, self.extended),
+                (9, self.control_1000base_t),
+                (10, self.status_1000base_t),
+            ]),
+            ..FakeBus::default()
+        }
+    }
+
+    fn link(self) -> Link {
+        read_link(&mut self.bus(), bus_address(3)).unwrap()
+    }
+
+    /// The decode of these words, every one of them given, whatever `read_link` would read.
+    fn decoded(self) -> Link {
+        link_from_registers(
+            BasicModeStatus::from_bits(self.status),
+            BasicModeControl::from_bits(self.control),
+            AutonegotiationAdvertisement::from_bits(self.advertisement),
+            AutonegotiationLinkPartnerAbility::from_bits(self.partner),
+            ExtendedStatus::from_bits(self.extended),
+            Control1000BaseT::from_bits(self.control_1000base_t),
+            Status1000BaseT::from_bits(self.status_1000base_t),
+        )
+    }
+
+    /// The registers `read_link` reads from a device with these words.
+    fn registers_read(self) -> Vec<u8> {
+        let mut fake = self.bus();
+        read_link(&mut fake, bus_address(3)).unwrap();
+        fake.calls
+            .iter()
+            .map(|call| match *call {
+                Call::Read(3, register) => register,
+                other => panic!("{other:?}"),
+            })
+            .collect()
+    }
+}
+
+fn up(speed: u32, duplex: Duplex) -> Link {
+    Link::Up(Up::new(Some(MegabitsPerSecond::new(speed)), Some(duplex)))
+}
+
+#[test]
+fn read_link_takes_the_highest_common_ability() {
+    assert_eq!(GIGABIT.link(), up(1000, Duplex::Full));
+    let half = LinkWords {
+        control_1000base_t: 0x0100,
+        ..GIGABIT
+    };
+    assert_eq!(half.link(), up(1000, Duplex::Half));
+
+    for (common, expected) in [
+        (0x03e0, up(100, Duplex::Full)),
+        (0x02e0, up(100, Duplex::Half)),
+        (0x0260, up(100, Duplex::Half)),
+        (0x00e0, up(100, Duplex::Half)),
+        (0x0060, up(10, Duplex::Full)),
+        (0x0020, up(10, Duplex::Half)),
+        (0x0000, Link::Down),
+    ] {
+        // Each end offers only `common` while the other offers everything.
+        for words in [
+            LinkWords {
+                advertisement: common,
+                partner: 0x03e1,
+                control_1000base_t: 0,
+                ..GIGABIT
+            },
+            LinkWords {
+                advertisement: 0x03e1,
+                partner: common,
+                status_1000base_t: 0,
+                ..GIGABIT
+            },
+        ] {
+            assert_eq!(words.link(), expected, "{common:#06x}");
+        }
+    }
+}
+
+#[test]
+fn read_link_needs_both_ends_and_the_gate_for_a_gigabit() {
+    let hundred = up(100, Duplex::Full);
+    // Each duplex on one end only.
+    for (control_1000base_t, status_1000base_t) in
+        [(0x0200, 0x0400), (0x0100, 0x0800), (0x0300, 0), (0, 0x0c00)]
+    {
+        let words = LinkWords {
+            control_1000base_t,
+            status_1000base_t,
+            ..GIGABIT
+        };
+        assert_eq!(words.link(), hundred);
+    }
+    // No extended status bit, and extended status without 1000BASE-T. The decode gives no gigabit
+    // even from words that `read_link` does not read.
+    for words in [
+        LinkWords {
+            status: 0x7824,
+            ..GIGABIT
+        },
+        LinkWords {
+            extended: 0,
+            ..GIGABIT
+        },
+    ] {
+        assert_eq!(words.link(), hundred);
+        assert_eq!(words.decoded(), hundred);
+        let half = LinkWords {
+            control_1000base_t: 0x0100,
+            ..words
+        };
+        assert_eq!(half.decoded(), hundred);
+    }
+    // Either 1000BASE-T ability of register 15 opens the gate.
+    for extended in [0x2000, 0x1000] {
+        let words = LinkWords {
+            extended,
+            ..GIGABIT
+        };
+        assert_eq!(words.link(), up(1000, Duplex::Full));
+    }
+}
+
+#[test]
+fn read_link_takes_a_forced_link_from_register_0() {
+    for (control, speed) in [
+        (0x0000, Some(10)),
+        (0x2000, Some(100)),
+        (0x0040, Some(1000)),
+        (0x2040, None),
+    ] {
+        for (duplex_bit, duplex) in [(0x0100, Duplex::Full), (0x0000, Duplex::Half)] {
+            // Autonegotiation is not complete, which a forced link does not need.
+            let words = LinkWords {
+                status: 0x7904,
+                control: control | duplex_bit,
+                ..GIGABIT
+            };
+            let speed = speed.map(MegabitsPerSecond::new);
+            assert_eq!(words.link(), Link::Up(Up::new(speed, Some(duplex))));
+        }
+    }
+}
+
+#[test]
+fn read_link_reports_down() {
+    for words in [
+        // Isolated, with autonegotiation on and off.
+        LinkWords {
+            control: 0x1400,
+            ..GIGABIT
+        },
+        LinkWords {
+            control: 0x0400,
+            ..GIGABIT
+        },
+        // Link bit clear, with autonegotiation on and off.
+        LinkWords {
+            status: 0x7920,
+            ..GIGABIT
+        },
+        LinkWords {
+            status: 0x7920,
+            control: 0x2100,
+            ..GIGABIT
+        },
+        // Autonegotiation incomplete.
+        LinkWords {
+            status: 0x7904,
+            ..GIGABIT
+        },
+    ] {
+        assert_eq!(words.link(), Link::Down, "{words:?}");
+    }
+}
+
+#[test]
+fn read_link_reads_a_1000base_x_only_device_as_1000_with_no_duplex() {
+    let gigabit_without_duplex = Link::Up(Up::new(Some(MegabitsPerSecond::new(1000)), None));
+    for extended in [0x8000, 0x4000] {
+        for control in [0x1000, 0x0000] {
+            let words = LinkWords {
+                status: BARE_STATUS,
+                control,
+                advertisement: 0,
+                partner: 0,
+                extended,
+                ..GIGABIT
+            };
+            assert_eq!(words.link(), gigabit_without_duplex);
+        }
+        let incomplete = LinkWords {
+            status: 0x0104,
+            extended,
+            ..GIGABIT
+        };
+        assert_eq!(incomplete.link(), Link::Down);
+    }
+}
+
+#[test]
+fn another_ability_defeats_the_1000base_x_rule() {
+    let base = LinkWords {
+        status: BARE_STATUS,
+        control: 0x0100,
+        extended: 0xc000,
+        ..GIGABIT
+    };
+    // Each of the seven ability bits of register 1.
+    for bit in 9..=15 {
+        let words = LinkWords {
+            status: BARE_STATUS | (1 << bit),
+            ..base
+        };
+        assert_eq!(words.link(), up(10, Duplex::Full), "bit {bit}");
+    }
+    // Either 1000BASE-T ability of register 15.
+    for extended in [0xe000, 0xd000] {
+        let words = LinkWords { extended, ..base };
+        assert_eq!(words.link(), up(10, Duplex::Full));
+    }
+    // No 1000BASE-X ability, and no extended status bit.
+    let words = LinkWords {
+        extended: 0,
+        ..base
+    };
+    assert_eq!(words.link(), up(10, Duplex::Full));
+    let words = LinkWords {
+        status: 0x0024,
+        ..base
+    };
+    assert_eq!(words.decoded(), up(10, Duplex::Full));
+}
+
+#[test]
+fn read_link_reads_the_registers_in_order() {
+    assert_eq!(GIGABIT.registers_read(), [1, 1, 0, 4, 5, 15, 9, 10]);
+    let without_extended_status = LinkWords {
+        status: 0x7824,
+        ..GIGABIT
+    };
+    assert_eq!(without_extended_status.registers_read(), [1, 1, 0, 4, 5]);
+    let without_1000base_t = LinkWords {
+        extended: 0xc000,
+        ..GIGABIT
+    };
+    assert_eq!(without_1000base_t.registers_read(), [1, 1, 0, 4, 5, 15]);
+}
+
+#[test]
+fn read_link_takes_the_current_status_read() {
+    let mut fake = FakeBus {
+        latched_status: Some(0),
+        ..GIGABIT.bus()
+    };
+    let link = read_link(&mut fake, bus_address(3));
+    assert_eq!(link, Ok(up(1000, Duplex::Full)));
+}
+
+#[test]
+fn read_link_stops_at_the_first_failed_read() {
+    for call in 1..=8 {
+        let mut fake = FakeBus {
+            failing_call: Some(call),
+            ..GIGABIT.bus()
+        };
+        assert_eq!(read_link(&mut fake, bus_address(3)), Err(Failure(call)));
+        assert_eq!(fake.calls.len(), call);
+    }
 }

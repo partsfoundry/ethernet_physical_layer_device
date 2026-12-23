@@ -5,9 +5,9 @@
 //! from those registers to a link's speed and duplex. The crate is `no_std` and contains no
 //! `unsafe` code. This version holds the bus and register addresses and typed values for the
 //! registers it decodes, the trait a driver implements for its management data input/output (MDIO)
-//! bus, typed reads and writes of those registers, and the access window that reaches clause 45
-//! registers through clause 22. It has no link decode or Kani proof harness yet;
-//! [issue 2](https://github.com/partsfoundry/ethernet_physical_layer_device/issues/2) adds them.
+//! bus, typed reads and writes of those registers, the access window that reaches clause 45
+//! registers through clause 22, and the link decode with the functions that read a device for it.
+//! A Kani proof harness checks the decode over every value of the registers it takes.
 //!
 //! Name: ratified 2026-12-08 (UTC).
 //!
@@ -54,6 +54,8 @@
 
 mod address;
 mod bus;
+mod link;
+mod physical_layer_device;
 mod registers;
 
 pub use address::{
@@ -63,6 +65,9 @@ pub use address::{
 pub use bus::{
     ManagementDataIo, modify_register, read_register, read_through_access_window, write_register,
     write_through_access_window,
+};
+pub use physical_layer_device::{
+    is_link_up, physical_layer_device_id, read_link, restart_autonegotiation,
 };
 pub use registers::{
     AUTONEGOTIATION_ADVERTISEMENT_REGISTER, AUTONEGOTIATION_CONTROL_1_MULTIGBASE_T_REGISTER,
@@ -83,3 +88,11 @@ extern crate std;
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(kani)]
+mod verification;
+
+/// Runs the README's examples as doc tests, so the README cannot drift from the code.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeExamples;

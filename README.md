@@ -10,22 +10,107 @@ The registers and the link decode of an Ethernet physical (PHY) layer device. Th
 registers that autonegotiation needs, and the decode from those registers to a link's speed and
 duplex.
 
-The crate is `no_std` and contains no `unsafe` code. This version holds the bus and register
-addresses, typed values for the registers it decodes, a bus interface and typed access to those
-registers over it. It has no link decode or proof harness yet;
-[issue 2](https://github.com/partsfoundry/ethernet_physical_layer_device/issues/2) adds them.
+## What it does
+
+The crate is `no_std` and contains no `unsafe` code. It holds:
+
+- the bus and register addresses, and a typed value for each register it decodes;
+- `ManagementDataIo`, the trait a driver implements for its management data input/output (MDIO)
+  bus, with typed reads and writes of the registers over it;
+- the access window that reaches a clause 45 register through clause 22 registers 13 and 14;
+- the link decode, which follows OpenBSD's `ukphy_status`, and `read_link`, which reads a device
+  for it and returns an `ethernet_link_state::Link`;
+- `physical_layer_device_id`, `is_link_up` and `restart_autonegotiation`.
 
 ## EXAMPLES
 
-The example only links the crate:
+A program depends on this crate by git revision. It also depends on `ethernet_link_state`, because
+this crate does not re-export `Link`, at the same revision this crate pins:
+
+```toml
+[dependencies]
+ethernet_physical_layer_device = { git = "https://github.com/partsfoundry/ethernet_physical_layer_device", rev = "<commit>" }
+ethernet_link_state = { git = "https://github.com/partsfoundry/ethernet_link_state", rev = "d608c86cd4e83bc9c24069e0b15bbb4b4295e133" }
+```
+
+This bus holds the registers of one device in memory, where a driver's bus would reach the
+hardware:
 
 ```rust
-use ethernet_physical_layer_device as _;
+use core::convert::Infallible;
+
+use ethernet_link_state::{Duplex, Link, MegabitsPerSecond, Up};
+use ethernet_physical_layer_device::{
+    BasicModeStatus, ClauseTwentyTwoRegister, ManagementDataIo, PhysicalLayerDeviceBusAddress,
+    read_link, read_register,
+};
+
+struct MemoryBus([u16; 32]);
+
+impl ManagementDataIo for MemoryBus {
+    type Error = Infallible;
+
+    fn read(
+        &mut self,
+        _bus_address: PhysicalLayerDeviceBusAddress,
+        register: ClauseTwentyTwoRegister,
+    ) -> Result<u16, Infallible> {
+        Ok(self.0[usize::from(register.get())])
+    }
+
+    fn write(
+        &mut self,
+        _bus_address: PhysicalLayerDeviceBusAddress,
+        register: ClauseTwentyTwoRegister,
+        value: u16,
+    ) -> Result<(), Infallible> {
+        self.0[usize::from(register.get())] = value;
+        Ok(())
+    }
+}
+
+fn main() -> Result<(), Infallible> {
+    let mut registers = [0; 32];
+    registers[0] = 0x1000; // Autonegotiation is on.
+    registers[1] = 0x7924; // The link is up and autonegotiation complete.
+    registers[4] = 0x01e1; // This end offers 100 and 10 megabits per second.
+    registers[5] = 0x01e1; // So does the other end.
+    registers[9] = 0x0300; // This end offers 1000BASE-T.
+    registers[10] = 0x0c00; // So does the other end.
+    registers[15] = 0x3000; // Registers 9 and 10 hold 1000BASE-T abilities.
+    let mut bus = MemoryBus(registers);
+    let bus_address = PhysicalLayerDeviceBusAddress::new(0).unwrap();
+
+    let status: BasicModeStatus = read_register(&mut bus, bus_address)?;
+    assert!(status.is_autonegotiation_complete());
+
+    let link = read_link(&mut bus, bus_address)?;
+    let gigabit = Up::new(Some(MegabitsPerSecond::new(1000)), Some(Duplex::Full));
+    assert_eq!(link, Link::Up(gigabit));
+    Ok(())
+}
 ```
 
 ## What is proven
 
-Nothing yet. The crate has no proof harness.
+One Kani harness, `a_link_is_decoded_only_from_what_the_registers_say`, checks the link decode over
+every value of the seven register words it takes. It states what the decode returns from the raw
+words and literal bit masks, so that a wrong bit position in an accessor fails it:
+
+- A link is up only when register 1 reports the link, register 0 does not isolate the device, and
+  autonegotiation, if it is on, is complete.
+- A device whose abilities are 1000BASE-X and no other reads 1000 megabits per second with no
+  duplex.
+- With autonegotiation off, the speed and duplex are those register 0 selects, and the reserved
+  speed selection reads as an unknown speed.
+- With autonegotiation on, the speed and duplex are the highest ability both ends share, and a
+  gigabit needs register 15 to report 1000BASE-T.
+- A link is down only when the registers give a reason, so the decode misses no link they justify.
+- The decode does not panic for any input.
+
+The proof covers the decode only. It does not cover the order or number of the bus reads in
+`read_link`, the access window sequence, the accessors the decode does not call, or anything about
+hardware. Tests cover the reads and the window.
 
 ## Building and testing
 
@@ -38,8 +123,9 @@ cargo build --lib --target riscv64imac-unknown-none-elf
 cargo build --lib --target x86_64-unknown-none
 ```
 
-Run `rustup target add` once, before the first bare-metal build. `cargo test` checks that the
-BSD-2-Clause notice in this file and the one in the crate documentation are the same text.
+Run `rustup target add` once, before the first bare-metal build. `cargo test` runs the example
+above and checks that the BSD-2-Clause notice in this file and the one in the crate documentation
+are the same text.
 
 ### Running the proofs
 
@@ -48,18 +134,85 @@ Install Kani 0.68.0 first. The setup step downloads a model checker, so it needs
 ```sh
 cargo install --locked kani-verifier --version 0.68.0
 cargo kani setup
+cargo kani
 ```
 
-`cargo kani` then prints `No proof harnesses (functions with #[kani::proof]) were found to verify.`
-and exits 0, which is the expected answer until the crate has a harness.
+`/usr/bin/time -v cargo kani`, with Kani's own build directory empty, measured 2.2 seconds and a
+peak resident set of 165,384 kilobytes (about 160 mebibytes) on a 64-bit x86 Linux host.
+
+To run the one harness, give its full path, since `--exact` refuses a bare name:
+
+```sh
+cargo kani --harness verification::a_link_is_decoded_only_from_what_the_registers_say --exact
+```
+
+A passing run prints a `use of an unstable feature` warning and lines that start
+`aborting path on assume(false)`. Both are harmless. The answer is the last line,
+`Complete - 1 successfully verified harnesses, 0 failures, 1 total.`
+
+### Running the falsification patch
+
+The patch in `falsifications/` removes the isolation condition from the decode, to show that the
+proof notices:
+
+```sh
+patch -p1 --no-backup-if-mismatch < falsifications/verification.a_link_is_decoded_only_from_what_the_registers_say.patch
+cargo kani --output-format terse --harness verification::a_link_is_decoded_only_from_what_the_registers_say --exact
+git checkout -- src/link.rs
+```
+
+The harness then fails, and the run prints:
+
+```text
+Checking harness verification::a_link_is_decoded_only_from_what_the_registers_say...
+
+VERIFICATION RESULT:
+ ** 1 of 91 failed
+Failed Checks: "an up link is not isolated"
+ File: "src/verification.rs", line 116, in verification::check_up
+
+VERIFICATION:- FAILED
+Verification Time: 0.7118913s
+
+Manual Harness Summary:
+Verification failed for - verification::a_link_is_decoded_only_from_what_the_registers_say
+Complete - 0 successfully verified harnesses, 1 failures, 1 total.
+```
 
 ## BUGS
 
-- The crate decodes no link yet.
+- The crate holds back bits 15 and 14 of register 7.32, and all of register 7.33.
+- Registers 7, 8, 11 and 12 are absent.
+- So are the 1000BASE-X layouts of registers 4 and 5 and the 100BASE-T2 layout of registers 9
+  and 10.
+- `Link` carries no flow control, leader or follower role, or loopback.
+- While the crate holds back register 7.33, the speed of a MultiGBASE-T link comes from a register
+  of the driver's own.
+- There is no search for a device on the bus, no soft reset and no advertisement helper.
 - A clause 45 access that fails partway does not restore register 13. The write of 0 that ends the
   sequence is not sent, so the register can still select the device and function of the failed
   access.
 - It is not on crates.io, so a user depends on it by git revision.
+
+## How it differs from other crates
+
+This compares with `ieee802_3_miim` 0.10.0, read from its published source. The version and the
+date of the reading are in
+[compared-crates.toml](https://github.com/partsfoundry/ethernet_physical_layer_device/blob/main/docs/compared-crates.toml).
+
+- Its bus reads return a `u16` and its writes return nothing, so a failed access has no error to
+  return. Here the bus has an error type, and each function returns the first error.
+- Its `get_link_state` returns a reason when there is no link, such as no matching technology. Here
+  a link that is down carries no reason.
+- To determine a link it reads register 1 once, and it does not test the isolation bit of register
+  0 or read register 15. It takes the gigabit registers when register 1 reports extended status and
+  register 6 reports that the link partner can send next pages.
+- With autonegotiation off and both speed selection bits set, its `get_link_config` panics. Here the
+  link is up with an unknown speed.
+- Its clause 45 access through registers 13 and 14 ends at the data access. Here a last write of 0
+  to register 13 ends it.
+- It has a soft reset and helpers that set the advertisement, which this crate does not.
+- Its published source has no Kani harness.
 
 ## Minimum Rust version
 
@@ -80,7 +233,7 @@ Licensed under either of the MIT license (`LICENSE-MIT`) or the Apache License,
 Version 2.0 (`LICENSE-APACHE`), at your option.
 
 The link decode comes from OpenBSD's `ukphy_status` (`sys/dev/mii/ukphy_subr.c`), which carries the
-NetBSD Foundation's BSD-2-Clause license, so its notice is here before the code is:
+NetBSD Foundation's BSD-2-Clause license, so its notice is here:
 
 ```text
 SPDX-License-Identifier: BSD-2-Clause

@@ -590,6 +590,50 @@ impl RegisterValue for BasicModeStatus {
     }
 }
 
+/// **Physical layer device identifier register 1 value**, the first word of the identifier, register
+/// 2 (`MII_PHYIDR1` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD). It is read only, and
+/// [`PhysicalLayerDeviceId`] is the two words together.
+#[doc(alias = "MII_PHYIDR1")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct PhysicalLayerDeviceIdRegister1(u16);
+
+impl sealed::Sealed for PhysicalLayerDeviceIdRegister1 {}
+
+impl RegisterValue for PhysicalLayerDeviceIdRegister1 {
+    const LOCATION: RegisterLocation =
+        RegisterLocation::ClauseTwentyTwo(PHYSICAL_LAYER_DEVICE_ID_1_REGISTER);
+
+    fn from_bits(bits: u16) -> Self {
+        Self(bits)
+    }
+
+    fn to_bits(self) -> u16 {
+        self.0
+    }
+}
+
+/// **Physical layer device identifier register 2 value**, the second word of the identifier, register
+/// 3 (`MII_PHYIDR2` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD). It is read only, and
+/// [`PhysicalLayerDeviceId`] is the two words together.
+#[doc(alias = "MII_PHYIDR2")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct PhysicalLayerDeviceIdRegister2(u16);
+
+impl sealed::Sealed for PhysicalLayerDeviceIdRegister2 {}
+
+impl RegisterValue for PhysicalLayerDeviceIdRegister2 {
+    const LOCATION: RegisterLocation =
+        RegisterLocation::ClauseTwentyTwo(PHYSICAL_LAYER_DEVICE_ID_2_REGISTER);
+
+    fn from_bits(bits: u16) -> Self {
+        Self(bits)
+    }
+
+    fn to_bits(self) -> u16 {
+        self.0
+    }
+}
+
 /// **Autonegotiation advertisement register value**, the standard's "Auto-Negotiation
 /// advertisement" register, register 4 (`MII_ANAR` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and
 /// NetBSD).

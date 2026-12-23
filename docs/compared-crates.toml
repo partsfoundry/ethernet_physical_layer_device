@@ -1,0 +1,7 @@
+# The crates the README's comparison describes, each at the version it was read from.
+other-names = ["autonegotiation"]
+
+[[crate]]
+name = "ieee802_3_miim"
+version = "0.10.0"
+read = 2026-12-23

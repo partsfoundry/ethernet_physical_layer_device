@@ -1,0 +1,17 @@
+The decode drops the isolation condition and keeps the link-bit check, so a device that register 0
+isolates reads as up. The harness fails its assertion "an up link is not isolated".
+
+Region: 1 src/link.rs link_from_registers sha256:51ddfb3e8cd42009e7f94e5ea4fb59970956468b5d70abc1d763172e9faa4703
+
+diff --git a/src/link.rs b/src/link.rs
+--- a/src/link.rs
++++ b/src/link.rs
+@@ -22,7 +22,7 @@
+     control_1000base_t: Control1000BaseT,
+     status_1000base_t: Status1000BaseT,
+ ) -> Link {
+-    if !status.has_link_stayed_up_since_last_read() || control.is_isolated() {
++    if !status.has_link_stayed_up_since_last_read() {
+         return Link::Down;
+     }
+     if control.is_autonegotiation_enabled() && !status.is_autonegotiation_complete() {
