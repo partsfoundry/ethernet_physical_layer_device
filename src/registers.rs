@@ -1494,6 +1494,123 @@ impl RegisterValue for AutonegotiationControl1MultiGBaseT {
 
 impl WritableRegisterValue for AutonegotiationControl1MultiGBaseT {}
 
+/// **Access function** of register 13, bits 15 and 14: what register 14 stands for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum ManageableDeviceAccessFunction {
+    /// **Address** (Address, `MMDACR_FN_ADDRESS` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and
+    /// NetBSD): register 14 holds the clause 45 register address.
+    #[doc(alias = "clause 45 register number")]
+    Address,
+    /// **Data with no post increment**: register 14 holds the register's word
+    /// (`MMDACR_FN_DATANPI` in `sys/dev/mii/mii.h` of OpenBSD and FreeBSD, `MMDACR_FN_DATA` in
+    /// NetBSD's).
+    DataNoPostIncrement,
+    /// **Data with post increment on reads and writes**: register 14 holds the word, and the
+    /// address goes up by one after each access (`MMDACR_FN_DATAPIRW` in `sys/dev/mii/mii.h` of
+    /// OpenBSD and FreeBSD, `MMDACR_FN_DATA_INC_RW` in NetBSD's).
+    DataPostIncrementOnReadAndWrite,
+    /// **Data with post increment on writes only**: register 14 holds the word, and the address
+    /// goes up by one after each write (`MMDACR_FN_DATAPIW` in `sys/dev/mii/mii.h` of OpenBSD and
+    /// FreeBSD, `MMDACR_FN_DATA_INC_W` in NetBSD's).
+    DataPostIncrementOnWriteOnly,
+}
+
+/// **Management data input/output (MDIO) manageable device access control register value**, the
+/// standard's `MMD access control`, register 13 (`MII_MMDACR` in `sys/dev/mii/mii.h` of OpenBSD,
+/// FreeBSD and NetBSD).
+#[doc(alias = "MMD access control")]
+#[doc(alias = "MII_MMDACR")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct ManageableDeviceAccessControl(u16);
+
+impl ManageableDeviceAccessControl {
+    /// **Value from bits**, the register's word as read. It keeps every bit, reserved bits
+    /// included.
+    #[must_use]
+    pub const fn from_bits(bits: u16) -> Self {
+        Self(bits)
+    }
+
+    /// **Bits of the value**, the word to write to the register.
+    #[must_use]
+    pub const fn to_bits(self) -> u16 {
+        self.0
+    }
+
+    /// **Access function** (bits 15 and 14; `MMDACR_FUNCMASK` in `sys/dev/mii/mii.h` of OpenBSD,
+    /// FreeBSD and NetBSD).
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "the names appendix gives the accessor and only the tests read it"
+        )
+    )]
+    #[must_use]
+    pub const fn access_function(self) -> ManageableDeviceAccessFunction {
+        match self.0 & 0xc000 {
+            0x0000 => ManageableDeviceAccessFunction::Address,
+            0x4000 => ManageableDeviceAccessFunction::DataNoPostIncrement,
+            0x8000 => ManageableDeviceAccessFunction::DataPostIncrementOnReadAndWrite,
+            _ => ManageableDeviceAccessFunction::DataPostIncrementOnWriteOnly,
+        }
+    }
+
+    /// **Access function** (bits 15 and 14): this value with the function replaced and every other
+    /// bit as found.
+    #[must_use]
+    pub const fn with_access_function(self, value: ManageableDeviceAccessFunction) -> Self {
+        let bits = match value {
+            ManageableDeviceAccessFunction::Address => 0x0000,
+            ManageableDeviceAccessFunction::DataNoPostIncrement => 0x4000,
+            ManageableDeviceAccessFunction::DataPostIncrementOnReadAndWrite => 0x8000,
+            ManageableDeviceAccessFunction::DataPostIncrementOnWriteOnly => 0xc000,
+        };
+        Self(replace(self.0, 0xc000, bits))
+    }
+
+    /// **Device address** (`device_address`, the term of IEEE 802.3 for bits 4 to 0;
+    /// `MMDACR_DADDRMASK` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD).
+    #[doc(alias = "manageable device number")]
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "the names appendix gives the accessor and only the tests read it"
+        )
+    )]
+    #[must_use]
+    pub const fn device_address(self) -> ManageableDeviceAddress {
+        // Five bits are at most 31, so the number is always an address.
+        ManageableDeviceAddress::new(self.0.to_le_bytes()[0] & 0x1f).unwrap()
+    }
+
+    /// **Device address** (`with_device_address`, the term of IEEE 802.3 for bits 4 to 0): this
+    /// value with the address replaced and every other bit as found.
+    #[doc(alias = "with manageable device number")]
+    #[must_use]
+    pub const fn with_device_address(self, value: ManageableDeviceAddress) -> Self {
+        Self(replace(self.0, 0x001f, value.get() as u16))
+    }
+}
+
+impl sealed::Sealed for ManageableDeviceAccessControl {}
+
+impl RegisterValue for ManageableDeviceAccessControl {
+    const LOCATION: RegisterLocation =
+        RegisterLocation::ClauseTwentyTwo(MANAGEABLE_DEVICE_ACCESS_CONTROL_REGISTER);
+
+    fn from_bits(bits: u16) -> Self {
+        Self::from_bits(bits)
+    }
+
+    fn to_bits(self) -> u16 {
+        Self::to_bits(self)
+    }
+}
+
+impl WritableRegisterValue for ManageableDeviceAccessControl {}
+
 /// **Physical layer device identifier**: registers 2 and 3 as one 32-bit value, register 2 in the
 /// high half (`MII_PHYIDR1` and `MII_PHYIDR2` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and
 /// NetBSD).

@@ -11,13 +11,13 @@ registers that autonegotiation needs, and the decode from those registers to a l
 duplex.
 
 The crate is `no_std` and contains no `unsafe` code. This version holds the bus and register
-addresses and typed values for the registers it decodes. It has no bus interface, link decode or
-proof harness yet;
+addresses, typed values for the registers it decodes, a bus interface and typed access to those
+registers over it. It has no link decode or proof harness yet;
 [issue 2](https://github.com/partsfoundry/ethernet_physical_layer_device/issues/2) adds them.
 
 ## EXAMPLES
 
-The crate reads no register over a bus yet, so the example only links it:
+The example only links the crate:
 
 ```rust
 use ethernet_physical_layer_device as _;
@@ -55,7 +55,9 @@ and exits 0, which is the expected answer until the crate has a harness.
 
 ## BUGS
 
-- The crate reads no register and decodes no link yet.
+- The crate decodes no link yet.
+- A clause 45 access that fails partway leaves register 13 as it was: the write of 0 that ends the
+  sequence is not sent.
 - It is not on crates.io, so a user depends on it by git revision.
 
 ## Minimum Rust version
