@@ -1,0 +1,3 @@
+# `#[cfg(kani)]` code is not compiled by `cargo test`, so no test can see a mutant of it. The
+# exclusion is a path: a name pattern does not match the mutants of a file module.
+exclude_globs = ["src/verification.rs"]
