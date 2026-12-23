@@ -25,7 +25,8 @@ The crate is `no_std` and contains no `unsafe` code. It holds:
 ## EXAMPLES
 
 A program depends on this crate by git revision. It also depends on `ethernet_link_state`, because
-this crate does not re-export `Link`, at the same revision this crate pins:
+this crate does not re-export `Link`, at the same revision this crate pins. Put a commit of `main`
+of this repository in place of `<commit>`:
 
 ```toml
 [dependencies]
