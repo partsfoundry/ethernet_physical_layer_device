@@ -1,0 +1,3 @@
+src/address.rs address the module holds bus and register addresses, not memory addresses
+src/address.rs ManageableDeviceAddress the standard calls it a device address, on the management bus
+src/registers.rs MANAGEABLE_DEVICE_ACCESS_ADDRESS_DATA_REGISTER the standard calls register 14 the access address data register
