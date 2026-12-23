@@ -116,7 +116,7 @@ pub trait RegisterValue: Copy + sealed::Sealed {
     /// bits included.
     fn from_bits(bits: u16) -> Self;
 
-    /// **Bits of the value**, the word to write to the register.
+    /// **Bits of the value**, the register's word with every bit kept.
     fn to_bits(self) -> u16;
 }
 
@@ -441,7 +441,7 @@ impl BasicModeStatus {
         Self(bits)
     }
 
-    /// **Bits of the value**, the word to write to the register.
+    /// **Bits of the value**, the register's word with every bit kept.
     #[must_use]
     pub const fn to_bits(self) -> u16 {
         self.0
@@ -829,7 +829,7 @@ impl AutonegotiationLinkPartnerAbility {
         Self(bits)
     }
 
-    /// **Bits of the value**, the word to write to the register.
+    /// **Bits of the value**, the register's word with every bit kept.
     #[must_use]
     pub const fn to_bits(self) -> u16 {
         self.0
@@ -967,7 +967,7 @@ impl AutonegotiationExpansion {
         Self(bits)
     }
 
-    /// **Bits of the value**, the word to write to the register.
+    /// **Bits of the value**, the register's word with every bit kept.
     #[must_use]
     pub const fn to_bits(self) -> u16 {
         self.0
@@ -1249,7 +1249,7 @@ impl Status1000BaseT {
         Self(bits)
     }
 
-    /// **Bits of the value**, the word to write to the register.
+    /// **Bits of the value**, the register's word with every bit kept.
     #[must_use]
     pub const fn to_bits(self) -> u16 {
         self.0
@@ -1257,7 +1257,7 @@ impl Status1000BaseT {
 
     /// **Leader or follower configuration fault, the standard's
     /// `MASTER-SLAVE configuration fault`** (bit 15; `GTSR_MAN_MS_FLT` in `sys/dev/mii/mii.h` of
-    /// OpenBSD, FreeBSD and NetBSD). Latches high (LH), and reads clear (RC) it.
+    /// OpenBSD, FreeBSD and NetBSD). Latches high (LH) and is read clear (RC): a read clears it.
     #[doc(alias = "GTSR_MAN_MS_FLT")]
     #[doc(alias = "master")]
     #[doc(alias = "slave")]
@@ -1317,7 +1317,7 @@ impl Status1000BaseT {
     }
 
     /// **Idle error count** (bits 7 to 0; `GTSR_IDLE_ERR` in `sys/dev/mii/mii.h` of OpenBSD,
-    /// FreeBSD and NetBSD). Reads clear (RC) it.
+    /// FreeBSD and NetBSD). Is read clear (RC): a read clears it.
     #[doc(alias = "GTSR_IDLE_ERR")]
     #[must_use]
     pub const fn idle_error_count(self) -> u8 {
@@ -1355,7 +1355,7 @@ impl ExtendedStatus {
         Self(bits)
     }
 
-    /// **Bits of the value**, the word to write to the register.
+    /// **Bits of the value**, the register's word with every bit kept.
     #[must_use]
     pub const fn to_bits(self) -> u16 {
         self.0

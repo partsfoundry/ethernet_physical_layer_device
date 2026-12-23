@@ -3,8 +3,8 @@
 //! The registers are the clause 22 registers of IEEE (Institute of Electrical and Electronics
 //! Engineers) 802.3 and the clause 45 registers that autonegotiation needs, and the decode goes
 //! from those registers to a link's speed and duplex. The crate is `no_std` and contains no
-//! `unsafe` code. This version holds the bus and register addresses and one type for each
-//! register's value. It has no bus interface, link decode or Kani proof harness yet;
+//! `unsafe` code. This version holds the bus and register addresses and typed values for the
+//! registers it decodes. It has no bus interface, link decode or Kani proof harness yet;
 //! [issue 2](https://github.com/partsfoundry/ethernet_physical_layer_device/issues/2) adds them.
 //!
 //! Name: ratified 2026-12-08 (UTC).

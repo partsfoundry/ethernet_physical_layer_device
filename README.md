@@ -11,8 +11,8 @@ registers that autonegotiation needs, and the decode from those registers to a l
 duplex.
 
 The crate is `no_std` and contains no `unsafe` code. This version holds the bus and register
-addresses and one type for each register's value. It has no bus interface, link decode or proof
-harness yet;
+addresses and typed values for the registers it decodes. It has no bus interface, link decode or
+proof harness yet;
 [issue 2](https://github.com/partsfoundry/ethernet_physical_layer_device/issues/2) adds them.
 
 ## EXAMPLES
