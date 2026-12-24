@@ -19,6 +19,20 @@ use crate::registers::{
 /// gives it: a clause 22 read and a clause 22 write, with two provided methods that reach clause 45
 /// registers through the access window.
 ///
+/// # What an implementation guarantees
+///
+/// - Each call to [`read`](Self::read) or [`write`](Self::write) is one complete transaction on the
+///   bus, finished before the call returns.
+/// - A read returns what the device holds now. Its registers change on their own, such as the link
+///   status and the progress of autonegotiation, so an implementation never skips a read or answers
+///   it from a cache.
+/// - The order of the calls is the order on the bus.
+///
+/// A vendor's extended register takes an address write and then a data access, as two calls, and no
+/// other access to the device may come between them. An implementation cannot see that the two calls
+/// belong together, so the caller keeps everyone else off a shared bus for the whole pair. For
+/// clause 45 registers, the next section says how an override does this.
+///
 /// # A bus that shares the management lines with firmware
 ///
 /// A bus that shares the management lines with firmware behind a lock overrides the two clause 45
