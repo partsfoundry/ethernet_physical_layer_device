@@ -26,7 +26,7 @@ What a run is:
    there is none). Report a vulnerability privately, as `SECURITY.md` says, never in a public
    issue; when the report describes one, record the date now, and commit and link the report only
    after a release carries the fix, or after the default branch does when the crate has no release.
-   Link each public issue from that paragraph. The report sits in its own folder because the prose gates read
-   `docs/*.md`, and a report kept unchanged is not written to pass them.
+   Link each public issue from that paragraph. The report sits in its own folder because
+   the prose gates read `docs/*.md`, and a report kept unchanged is not written to pass them.
 
 Last run: none

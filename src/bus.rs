@@ -26,9 +26,12 @@ use crate::registers::{
 /// - A read returns what the device holds now. Its registers change on their own, such as the link
 ///   status and the progress of autonegotiation, so an implementation never skips a read or answers
 ///   it from a cache.
-/// - The order of the calls is the order on the bus. An extended register takes an address write and
-///   then a data access, and no other caller's access may come between the two. The next section
-///   says how a bus that shares its lines keeps this.
+/// - The order of the calls is the order on the bus.
+///
+/// A vendor's extended register takes an address write and then a data access, as two calls, and no
+/// other access to the device may come between them. An implementation cannot see that the two calls
+/// belong together, so the caller keeps everyone else off a shared bus for the whole pair. For
+/// clause 45 registers, the next section says how an override does this.
 ///
 /// # A bus that shares the management lines with firmware
 ///
