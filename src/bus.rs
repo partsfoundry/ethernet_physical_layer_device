@@ -19,6 +19,17 @@ use crate::registers::{
 /// gives it: a clause 22 read and a clause 22 write, with two provided methods that reach clause 45
 /// registers through the access window.
 ///
+/// # What an implementation guarantees
+///
+/// - Each call to [`read`](Self::read) or [`write`](Self::write) is one complete transaction on the
+///   bus, finished before the call returns.
+/// - A read returns what the device holds now. Its registers change on their own, such as the link
+///   status and the progress of autonegotiation, so an implementation never skips a read or answers
+///   it from a cache.
+/// - The order of the calls is the order on the bus. An extended register takes an address write and
+///   then a data access, and no other caller's access may come between the two. The next section
+///   says how a bus that shares its lines keeps this.
+///
 /// # A bus that shares the management lines with firmware
 ///
 /// A bus that shares the management lines with firmware behind a lock overrides the two clause 45
