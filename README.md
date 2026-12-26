@@ -25,13 +25,13 @@ The crate is `no_std` and contains no `unsafe` code. It holds:
 ## EXAMPLES
 
 A program depends on this crate by git revision. It also depends on `ethernet_link_state`, because
-this crate does not re-export `Link`, at the same revision this crate pins. Put a commit of `main`
+this crate does not re-export `Link`, at the release tag this crate pins. Put a commit of `main`
 of this repository in place of `<commit>`:
 
 ```toml
 [dependencies]
 ethernet_physical_layer_device = { git = "https://github.com/partsfoundry/ethernet_physical_layer_device", rev = "<commit>" }
-ethernet_link_state = { git = "https://github.com/partsfoundry/ethernet_link_state", rev = "d608c86cd4e83bc9c24069e0b15bbb4b4295e133" }
+ethernet_link_state = { git = "https://github.com/partsfoundry/ethernet_link_state", tag = "v0.1.0-pre.1" }
 ```
 
 This bus holds the registers of one device in memory, where a driver's bus would reach the
