@@ -92,6 +92,228 @@ fn main() -> Result<(), Infallible> {
 }
 ```
 
+This example reads and writes the typed clause 45 register 7.32 through the access window.
+`MemoryBus` implements only the clause 22 `read` and `write`, and the provided methods of
+`ManagementDataIo` drive registers 13 and 14. `LockedBus` shares the management lines with firmware,
+so it overrides the two clause 45 methods to hold its lock across the whole sequence. Each override
+calls the inner bus, which does not lock, so nothing takes the lock twice:
+
+```rust
+use core::cell::Cell;
+use core::convert::Infallible;
+
+use ethernet_physical_layer_device::{
+    AUTONEGOTIATION_CONTROL_1_MULTIGBASE_T_REGISTER, AutonegotiationControl1MultiGBaseT,
+    ClauseFortyFiveRegister, ClauseTwentyTwoRegister,
+    MANAGEABLE_DEVICE_ACCESS_ADDRESS_DATA_REGISTER, MANAGEABLE_DEVICE_ACCESS_CONTROL_REGISTER,
+    ManageableDeviceAddress, ManagementDataIo, PhysicalLayerDeviceBusAddress, read_register,
+    write_register,
+};
+
+/// A bus that decodes the clause 22 access window into one clause 45 register.
+struct MemoryBus {
+    registers: [u16; 32],
+    access_window: u16,
+    clause_forty_five: u16,
+}
+
+impl MemoryBus {
+    fn new() -> Self {
+        Self {
+            registers: [0; 32],
+            access_window: 0,
+            clause_forty_five: 0,
+        }
+    }
+}
+
+impl ManagementDataIo for MemoryBus {
+    type Error = Infallible;
+
+    fn read(
+        &mut self,
+        _bus_address: PhysicalLayerDeviceBusAddress,
+        register: ClauseTwentyTwoRegister,
+    ) -> Result<u16, Infallible> {
+        if register == MANAGEABLE_DEVICE_ACCESS_ADDRESS_DATA_REGISTER
+            && self.access_window & 0xc000 != 0
+        {
+            Ok(self.clause_forty_five)
+        } else {
+            Ok(self.registers[usize::from(register.get())])
+        }
+    }
+
+    fn write(
+        &mut self,
+        _bus_address: PhysicalLayerDeviceBusAddress,
+        register: ClauseTwentyTwoRegister,
+        value: u16,
+    ) -> Result<(), Infallible> {
+        if register == MANAGEABLE_DEVICE_ACCESS_CONTROL_REGISTER {
+            self.access_window = value;
+        } else if register == MANAGEABLE_DEVICE_ACCESS_ADDRESS_DATA_REGISTER
+            && self.access_window & 0xc000 != 0
+        {
+            self.clause_forty_five = value;
+        } else {
+            self.registers[usize::from(register.get())] = value;
+        }
+        Ok(())
+    }
+}
+
+/// A non-reentrant lock shared with firmware.
+struct LockGuard<'a>(&'a Cell<bool>);
+
+impl Drop for LockGuard<'_> {
+    fn drop(&mut self) {
+        self.0.set(false);
+    }
+}
+
+fn lock(locked: &Cell<bool>) -> LockGuard<'_> {
+    assert!(!locked.replace(true), "the firmware lock is not reentrant");
+    LockGuard(locked)
+}
+
+/// A bus that shares the management lines with firmware.
+struct LockedBus {
+    locked: Cell<bool>,
+    inner: MemoryBus,
+}
+
+impl ManagementDataIo for LockedBus {
+    type Error = Infallible;
+
+    fn read(
+        &mut self,
+        bus_address: PhysicalLayerDeviceBusAddress,
+        register: ClauseTwentyTwoRegister,
+    ) -> Result<u16, Infallible> {
+        let _guard = lock(&self.locked);
+        self.inner.read(bus_address, register)
+    }
+
+    fn write(
+        &mut self,
+        bus_address: PhysicalLayerDeviceBusAddress,
+        register: ClauseTwentyTwoRegister,
+        value: u16,
+    ) -> Result<(), Infallible> {
+        let _guard = lock(&self.locked);
+        self.inner.write(bus_address, register, value)
+    }
+
+    fn read_manageable_device_register(
+        &mut self,
+        bus_address: PhysicalLayerDeviceBusAddress,
+        device: ManageableDeviceAddress,
+        register: ClauseFortyFiveRegister,
+    ) -> Result<u16, Infallible> {
+        let _guard = lock(&self.locked);
+        self.inner
+            .read_manageable_device_register(bus_address, device, register)
+    }
+
+    fn write_manageable_device_register(
+        &mut self,
+        bus_address: PhysicalLayerDeviceBusAddress,
+        device: ManageableDeviceAddress,
+        register: ClauseFortyFiveRegister,
+        value: u16,
+    ) -> Result<(), Infallible> {
+        let _guard = lock(&self.locked);
+        self.inner
+            .write_manageable_device_register(bus_address, device, register, value)
+    }
+}
+
+fn main() -> Result<(), Infallible> {
+    let mut bus = LockedBus {
+        locked: Cell::new(false),
+        inner: MemoryBus::new(),
+    };
+    let bus_address = PhysicalLayerDeviceBusAddress::new(0).unwrap();
+
+    let control: AutonegotiationControl1MultiGBaseT = read_register(&mut bus, bus_address)?;
+    assert!(!control.advertises_10gbase_t());
+
+    write_register(&mut bus, bus_address, control.with_10gbase_t(true))?;
+
+    let control: AutonegotiationControl1MultiGBaseT = read_register(&mut bus, bus_address)?;
+    assert!(control.advertises_10gbase_t());
+    assert_eq!(
+        bus.inner.registers[usize::from(MANAGEABLE_DEVICE_ACCESS_ADDRESS_DATA_REGISTER.get())],
+        AUTONEGOTIATION_CONTROL_1_MULTIGBASE_T_REGISTER.get()
+    );
+    assert_eq!(bus.inner.access_window, 0);
+    assert!(!bus.locked.get());
+    Ok(())
+}
+```
+
+`physical_layer_device_id` reads registers 2 and 3 as one identifier. `restart_autonegotiation`
+writes register 0 with autonegotiation enabled and restarted, power-down and isolation clear, and
+every other bit as read:
+
+```rust
+use core::convert::Infallible;
+
+use ethernet_physical_layer_device::{
+    BasicModeControl, ClauseTwentyTwoRegister, ManagementDataIo, PhysicalLayerDeviceBusAddress,
+    physical_layer_device_id, read_register, restart_autonegotiation,
+};
+
+struct MemoryBus([u16; 32]);
+
+impl ManagementDataIo for MemoryBus {
+    type Error = Infallible;
+
+    fn read(
+        &mut self,
+        _bus_address: PhysicalLayerDeviceBusAddress,
+        register: ClauseTwentyTwoRegister,
+    ) -> Result<u16, Infallible> {
+        Ok(self.0[usize::from(register.get())])
+    }
+
+    fn write(
+        &mut self,
+        _bus_address: PhysicalLayerDeviceBusAddress,
+        register: ClauseTwentyTwoRegister,
+        value: u16,
+    ) -> Result<(), Infallible> {
+        self.0[usize::from(register.get())] = value;
+        Ok(())
+    }
+}
+
+fn main() -> Result<(), Infallible> {
+    let mut registers = [0; 32];
+    registers[0] = 0x0d00; // Powered down and isolated, with full duplex selected.
+    registers[2] = 0x4f51; // The high half of the identifier.
+    registers[3] = 0xe91b; // The low half.
+    let mut bus = MemoryBus(registers);
+    let bus_address = PhysicalLayerDeviceBusAddress::new(0).unwrap();
+
+    let id = physical_layer_device_id(&mut bus, bus_address)?;
+    assert_eq!(id.to_bits(), 0x4f51_e91b);
+    assert_eq!(id.organizationally_unique_id(), 0x00c8_2b5e);
+    assert_eq!(id.model_number(), 0x11);
+    assert_eq!(id.revision_number(), 0xb);
+
+    restart_autonegotiation(&mut bus, bus_address)?;
+    let control: BasicModeControl = read_register(&mut bus, bus_address)?;
+    assert!(control.is_autonegotiation_enabled());
+    assert!(control.is_autonegotiation_restart_in_progress());
+    assert!(!control.is_powered_down());
+    assert!(!control.is_isolated());
+    assert!(control.is_full_duplex());
+    Ok(())
+}
+```
+
 ## What is proven
 
 One Kani harness, `a_link_is_decoded_only_from_what_the_registers_say`, checks the link decode over
@@ -124,7 +346,7 @@ cargo build --lib --target riscv64imac-unknown-none-elf
 cargo build --lib --target x86_64-unknown-none
 ```
 
-Run `rustup target add` once, before the first bare-metal build. `cargo test` runs the example
+Run `rustup target add` once, before the first bare-metal build. `cargo test` runs the examples
 above and checks that the BSD-2-Clause notice in this file and the one in the crate documentation
 are the same text.
 
