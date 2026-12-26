@@ -6,9 +6,9 @@
 [![minimum Rust version](https://img.shields.io/badge/rust-1.88%2B-blue.svg)](https://github.com/partsfoundry/ethernet_physical_layer_device/blob/main/Cargo.toml)
 
 The registers and the link decode of an Ethernet physical (PHY) layer device. They are the clause
-22 registers of IEEE (Institute of Electrical and Electronics Engineers) 802.3, the clause 45
-registers that autonegotiation needs, and the decode from those registers to a link's speed and
-duplex.
+22 registers of IEEE (Institute of Electrical and Electronics Engineers) 802.3, clause 45 register
+7.32 (the MultiGBASE-T autonegotiation control 1 register), and the decode from those registers to
+a link's speed and duplex.
 
 ## What it does
 
@@ -33,6 +33,9 @@ of this repository in place of `<commit>`:
 ethernet_physical_layer_device = { git = "https://github.com/partsfoundry/ethernet_physical_layer_device", rev = "<commit>" }
 ethernet_link_state = { git = "https://github.com/partsfoundry/ethernet_link_state", tag = "v0.1.0-pre.1" }
 ```
+
+The interface documentation builds with `cargo doc --no-deps`. docs.rs has no page for this crate
+until it is on crates.io.
 
 This bus holds the registers of one device in memory, where a driver's bus would reach the
 hardware:
@@ -102,10 +105,10 @@ words and literal bit masks, so that a wrong bit position in an accessor fails i
   autonegotiation, if it is on, is complete.
 - A device whose abilities are 1000BASE-X and no other reads 1000 megabits per second with no
   duplex.
-- With autonegotiation off, the speed and duplex are those register 0 selects, and the reserved
-  speed selection reads as an unknown speed.
-- With autonegotiation on, the speed and duplex are the highest ability both ends share, and a
-  gigabit needs register 15 to report 1000BASE-T.
+- For any other device, with autonegotiation off, the speed and duplex are those register 0
+  selects, and the reserved speed selection reads as an unknown speed.
+- For any other device, with autonegotiation on, the speed and duplex are the highest ability both
+  ends share, and a gigabit needs register 15 to report 1000BASE-T.
 - A link is down only when the registers give a reason, so the decode misses no link they justify.
 - The decode does not panic for any input.
 
@@ -114,6 +117,10 @@ The proof covers the decode only. It does not cover the order or number of the b
 hardware. Tests cover the reads and the window.
 
 ## Building and testing
+
+Install Rust with `rustup` from [rustup.rs](https://rustup.rs). `cargo test` also needs a C
+toolchain for the host linker, for example `apt-get install -y build-essential` on Debian and
+Ubuntu; `cargo build` does not.
 
 ```sh
 cargo build
@@ -130,7 +137,9 @@ are the same text.
 
 ### Running the proofs
 
-Install Kani 0.68.0 first. The setup step downloads a model checker, so it needs network access.
+Install Kani 0.68.0 first. The setup step downloads a model checker and installs the
+`nightly-2026-08-21` Rust toolchain through rustup, so it needs network access and disk space for
+both. Kani's directory holds about 485 megabytes after setup.
 
 ```sh
 cargo install --locked kani-verifier --version 0.68.0
@@ -138,8 +147,10 @@ cargo kani setup
 cargo kani
 ```
 
-`/usr/bin/time -v cargo kani`, with Kani's own build directory empty, measured 2.2 seconds and a
-peak resident set of 165,384 kilobytes (about 160 mebibytes) on a 64-bit x86 Linux host.
+Measure the run with `/usr/bin/time -v cargo kani`; on Ubuntu the `time` package provides the
+command. With Kani's own build directory empty, one run on 64-bit x86 Linux measured 2.2 seconds
+and a peak resident set of 165,384 kilobytes (about 160 mebibytes). A later run in a clean Ubuntu
+24.04 container measured 2.15 seconds and 203,476 kilobytes (about 199 mebibytes).
 
 To run the one harness, give its full path, since `--exact` refuses a bare name:
 
@@ -188,7 +199,9 @@ Complete - 0 successfully verified harnesses, 1 failures, 1 total.
   and 10.
 - `Link` carries no flow control, leader or follower role, or loopback.
 - While the crate holds back register 7.33, the speed of a MultiGBASE-T link comes from a register
-  of the driver's own.
+  of the driver's own. `read_link` reads no clause 45 register, so on such a link it returns `Down`
+  or `Up` with a speed of at most 1000 megabits per second from the clause 22 base page and
+  registers 9 and 10. A caller must not use that speed for a link that can run faster.
 - There is no search for a device on the bus, no soft reset and no advertisement helper.
 - A clause 45 access that fails partway does not restore register 13. The write of 0 that ends the
   sequence is not sent, so the register can still select the device and function of the failed
@@ -231,7 +244,8 @@ cargo +1.88 build --lib --target x86_64-unknown-none
 ## License
 
 Licensed under either of the MIT license (`LICENSE-MIT`) or the Apache License,
-Version 2.0 (`LICENSE-APACHE`), at your option.
+Version 2.0 (`LICENSE-APACHE`), at your option, and the BSD-2-Clause license of the link decode
+below, which applies in addition.
 
 The link decode comes from OpenBSD's `ukphy_status` (`sys/dev/mii/ukphy_subr.c`), which carries the
 NetBSD Foundation's BSD-2-Clause license, so its notice is here:
