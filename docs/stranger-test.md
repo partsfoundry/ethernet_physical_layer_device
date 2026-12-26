@@ -29,4 +29,18 @@ What a run is:
    Link each public issue from that paragraph. The report sits in its own folder because
    the prose gates read `docs/*.md`, and a report kept unchanged is not written to pass them.
 
-Last run: none
+Last run: 2026-12-26
+
+Result of that run: the stranger built the crate, passed its tests and its one Kani proof, turned
+the falsification patch red, and checked the minimum Rust version and the three bare-metal builds,
+after installing a Rust toolchain and a C linker that the README did not name. It reported 15
+findings: statements the README or source comments get wrong, gaps in the instructions on a clean
+Ubuntu host, and statements about releases, licensing and the contributor rules that do not match
+the repository. The report is
+[docs/stranger-test-runs/2026-12-26.md](stranger-test-runs/2026-12-26.md). The change that
+records this run fixes findings 4, 5, 7, 8, 9, 10 and 11, the README parts of findings 2, 3 and 14,
+the `Cargo.toml` part of finding 3 and the supported-versions part of finding 6. The release tag
+answers the changelog part of finding 6. The rest sit on
+[Cleanup: small findings](https://github.com/partsfoundry/ethernet_physical_layer_device/issues/17).
+That copy rewords one line of the original so that the standalone check passes: line 102 rewrites
+a quoted `Name` header so it does not read as a provenance block.

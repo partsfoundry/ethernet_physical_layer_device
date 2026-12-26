@@ -1,7 +1,8 @@
 # Security policy
 
-A security report here is about shipped code: a way to make the crate corrupt memory it confines,
-spend unbounded resources, or verify a property that does not hold. Report through GitHub's
+A security report here is about shipped code: a way to make the crate panic, report a link that
+the registers do not justify, reach a register other than the one the caller named, or verify a
+property that does not hold. Report through GitHub's
 private vulnerability reporting, which this repository has enabled. What you get back is a real
 person reading the report, not a triage queue.
 
@@ -13,6 +14,7 @@ that contradicts a harness is also a bug in the harness, and both halves are int
 
 ## Supported versions
 
-One line: the newest release. The shared workflows fail a call at an older template release, and
- Dependabot proposes the crate's dependencies weekly, 7 days after each release and a security fix
-at once, so a fix lands as a version bump you can take.
+Until the first release on crates.io, use the newest `v0.1.0-pre.*` tag, or a commit of `main`
+when there is no tag, and report a security problem against the latest commit on `main`. After that
+release, the newest release is supported. Dependabot proposes the crate's dependencies weekly, 7
+days after each release and a security fix at once, so a fix lands as a version bump you can take.
