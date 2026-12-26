@@ -38,9 +38,9 @@ findings: statements the README or source comments get wrong, gaps in the instru
 Ubuntu host, and statements about releases, licensing and the contributor rules that do not match
 the repository. The report is
 [docs/stranger-test-runs/2026-12-26.md](stranger-test-runs/2026-12-26.md). The change that
-records this run fixes findings 4, 5, 7, 8, 9 and 10, the README parts of findings 2, 3 and 14, and
-the supported-versions part of findings 6 and 11. The release tag answers the changelog part of
-finding 6. The rest sit on
+records this run fixes findings 4, 5, 7, 8, 9, 10 and 11, the README parts of findings 2, 3 and 14,
+the `Cargo.toml` part of finding 3 and the supported-versions part of finding 6. The release tag
+answers the changelog part of finding 6. The rest sit on
 [Cleanup: small findings](https://github.com/partsfoundry/ethernet_physical_layer_device/issues/17).
 That copy rewords one line of the original so that the standalone check passes: line 102 rewrites
 a quoted `Name` header so it does not read as a provenance block.
