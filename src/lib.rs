@@ -1,13 +1,14 @@
 //! The registers and the link decode of an Ethernet physical (PHY) layer device.
 //!
 //! The registers are the clause 22 registers of IEEE (Institute of Electrical and Electronics
-//! Engineers) 802.3 and the clause 45 registers that autonegotiation needs, and the decode goes
-//! from those registers to a link's speed and duplex. The crate is `no_std` and contains no
-//! `unsafe` code. This version holds the bus and register addresses and typed values for the
-//! registers it decodes, the trait a driver implements for its management data input/output (MDIO)
-//! bus, typed reads and writes of those registers, the access window that reaches clause 45
-//! registers through clause 22, and the link decode with the functions that read a device for it.
-//! A Kani proof harness checks the decode over every value of the registers it takes.
+//! Engineers) 802.3 and clause 45 register 7.32 (the MultiGBASE-T autonegotiation control 1
+//! register), and the decode goes from the clause 22 registers to a link's speed and duplex. The
+//! crate is `no_std` and contains no `unsafe` code. This version holds the bus and register
+//! addresses and typed values for the registers it decodes, the trait a driver implements for its
+//! management data input/output (MDIO) bus, typed reads and writes of those registers, the access
+//! window that reaches clause 45 registers through clause 22, and the link decode with the
+//! functions that read a device for it. A Kani proof harness checks the decode over every value
+//! of the registers it takes.
 //!
 //! Name: ratified 2026-12-08 (UTC).
 //!

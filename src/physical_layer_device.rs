@@ -75,19 +75,27 @@ pub fn restart_autonegotiation<B: ManagementDataIo + ?Sized>(
 }
 
 /// **Link of the device** at `bus_address`: its speed and duplex, or down. The decode follows
-/// OpenBSD's `ukphy_status` (`sys/dev/mii/ukphy_subr.c`) and differs from it in three ways. With
-/// autonegotiation off it reports what register 0 selects, not the configured media. It keeps the
-/// second read of register 1 and does not combine the two. It has a rule for a device whose
-/// abilities are 1000BASE-X and no other.
+/// OpenBSD's `ukphy_status` (`sys/dev/mii/ukphy_subr.c`) and differs from it in these ways:
+///
+/// - It keeps the second read of register 1; `ukphy_status` combines both reads.
+/// - With the link bit set and autonegotiation on but incomplete, it returns `Link::Down`;
+///   `ukphy_status` leaves the link active with no media.
+/// - With the link bit set, autonegotiation complete and no ability shared, it returns
+///   `Link::Down`; `ukphy_status` leaves the link active with no media.
+/// - With autonegotiation off, it reports what register 0 selects; `ukphy_status` reports the
+///   configured media.
+/// - A device whose abilities are 1000BASE-X and no other reads 1000 megabits per second with no
+///   duplex whenever its link is up, also with autonegotiation off; `ukphy_status` has no such
+///   rule.
+/// - It reports no loopback, flow control, or leader or follower role; `ukphy_status` does.
 ///
 /// It reads register 1 twice and keeps the second, then registers 0, 4 and 5. It reads register 15
 /// only when register 1 reports extended status, and registers 9 and then 10 only when register 15
 /// also reports 1000BASE-T.
 ///
-/// It decodes the twisted-pair base page of clause 28 and the 1000BASE-T layout only. A device
-/// whose abilities are 1000BASE-X and no other reads 1000 megabits per second with no duplex. The
-/// resolved speed of a MultiGBASE-T device comes from a register of the driver's own while
-/// register 7.33 is held.
+/// It decodes the twisted-pair base page of clause 28 and the 1000BASE-T layout only. The resolved
+/// speed of a MultiGBASE-T device comes from a register of the driver's own while register 7.33 is
+/// held.
 ///
 /// # Errors
 ///
