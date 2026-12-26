@@ -29,8 +29,10 @@ use crate::registers::{
 /// - The order of the calls is the order on the bus.
 ///
 /// A vendor's extended register takes an address write and then a data access, as two calls, and no
-/// other access to the device may come between them. An implementation cannot see that the two calls
-/// belong together, so the caller keeps everyone else off a shared bus for the whole pair. For
+/// other access to the device may come between them. An implementation cannot see that the two
+/// calls belong together, so the caller keeps everyone else off a shared bus for the whole pair.
+/// The trait has no method that holds a lock across a vendor's extended register's two calls, so
+/// whoever owns the bus takes the lock and passes the driver an inner bus that does not lock. For
 /// clause 45 registers, the next section says how an override does this.
 ///
 /// # A bus that shares the management lines with firmware
