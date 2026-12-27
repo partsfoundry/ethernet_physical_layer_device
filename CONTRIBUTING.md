@@ -104,3 +104,11 @@ leaves a commit with none of them set untouched; a merge commit is exempt. The `
 request names another lane owner than the worktree's `lane.owner`; they allow where `lane.owner` is
 unset, as in a contributor's checkout. The hooks run only in your local checkout, and no pull
 request check depends on them.
+
+## Fuzzing
+
+No fuzz target applies: the crate parses no byte buffer. Its inputs are integers of fixed width
+(register numbers, register words and the device identifier), typed values and flags, and the
+caller's own `ManagementDataIo` bus. A Kani harness proves the link decode over every value of the
+seven registers it takes. A driver that parses bytes into register words keeps the fuzz target for
+that parser.
