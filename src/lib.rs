@@ -54,7 +54,6 @@
 //! ```
 
 #![no_std]
-#![deny(unsafe_code)]
 
 mod address;
 mod bus;

@@ -8,13 +8,15 @@ license = "(MIT OR Apache-2.0) AND BSD-2-Clause"
 repository = "https://github.com/partsfoundry/ethernet_physical_layer_device"
 readme = "README.md"
 keywords = ["ethernet", "phy", "mdio", "no-std", "kani"]
-categories = ["no-std", "embedded", "network-programming", "hardware-support"]
+categories = ["no-std", "no-std::no-alloc", "embedded", "network-programming", "hardware-support"]
 include = ["/src/**", "/falsifications/**", "/README.md", "/CHANGELOG.md", "/LICENSE-APACHE", "/LICENSE-MIT"]
 publish = false     # held until the maintainers decide the first release
 
 [lints.rust]
 # `cfg(kani)` is set by the Kani model checker.
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+# The README says the crate contains no `unsafe` code; this makes the compiler hold it to that.
+unsafe_code = "forbid"
 unsafe_op_in_unsafe_fn = "warn"
 missing_docs = "warn"
 
