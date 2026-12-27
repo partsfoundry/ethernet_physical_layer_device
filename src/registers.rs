@@ -145,7 +145,7 @@ const fn replace_bit(word: u16, mask: u16, value: bool) -> u16 {
     replace(word, mask, if value { mask } else { 0 })
 }
 
-/// **Speed selection** field of register 0, bits 13 and 6. The names of the values are from
+/// **Speed selection** field of [`BASIC_MODE_CONTROL_REGISTER`], bits 13 and 6. The names of the values are from
 /// `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SpeedSelection {
@@ -169,7 +169,8 @@ impl SpeedSelection {
     }
 }
 
-/// **Protocol selector** of registers 4 and 5, bits 4 to 0. The one value a BSD names is
+/// **Protocol selector** of [`AUTONEGOTIATION_ADVERTISEMENT_REGISTER`] and
+/// [`AUTONEGOTIATION_LINK_PARTNER_ABILITY_REGISTER`], bits 4 to 0. The one value a BSD names is
 /// `ANAR_CSMA` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -178,7 +179,7 @@ pub enum ProtocolSelector {
     Ieee802_3,
 }
 
-/// **Transmitter test mode** of register 9, bits 15 to 13. The values 5 to 7 are reserved. The
+/// **Transmitter test mode** of [`CONTROL_1000BASE_T_REGISTER`], bits 15 to 13. The values 5 to 7 are reserved. The
 /// names of the values follow `GTCR_TEST_*` in NetBSD's `sys/dev/mii/mii.h`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TestMode {
@@ -208,7 +209,8 @@ pub enum Role {
     Follower,
 }
 
-/// **Port type**, the standard's "Port type" bit of register 9, bit 10 (`GTCR_PORT_TYPE` in
+/// **Port type**, the standard's "Port type" bit of [`CONTROL_1000BASE_T_REGISTER`], bit 10
+/// (`GTCR_PORT_TYPE` in
 /// `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD). The variant names are the standard's terms.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PortType {
@@ -218,8 +220,21 @@ pub enum PortType {
     Multiport,
 }
 
-/// **Basic mode control register value**, the standard's "Control" register, register 0 (`MII_BMCR`
-/// in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD).
+/// **Basic mode control register value**, the standard's "Control" register,
+/// [`BASIC_MODE_CONTROL_REGISTER`] (`MII_BMCR` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and
+/// NetBSD).
+///
+/// # Examples
+///
+/// ```
+/// use ethernet_physical_layer_device::BasicModeControl;
+///
+/// let control = BasicModeControl::from_bits(0);
+/// assert!(!control.is_autonegotiation_enabled());
+/// let control = control.with_autonegotiation(true);
+/// assert!(control.is_autonegotiation_enabled());
+/// assert_eq!(control.to_bits(), 0x1000);
+/// ```
 #[doc(alias = "Control")]
 #[doc(alias = "MII_BMCR")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -426,8 +441,20 @@ impl RegisterValue for BasicModeControl {
 
 impl WritableRegisterValue for BasicModeControl {}
 
-/// **Basic mode status register value**, the standard's "Status" register, register 1 (`MII_BMSR`
-/// in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD).
+/// **Basic mode status register value**, the standard's "Status" register,
+/// [`BASIC_MODE_STATUS_REGISTER`] (`MII_BMSR` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and
+/// NetBSD).
+///
+/// # Examples
+///
+/// ```
+/// use ethernet_physical_layer_device::BasicModeStatus;
+///
+/// let status = BasicModeStatus::from_bits(0x7924);
+/// assert!(status.is_autonegotiation_complete());
+/// assert!(status.has_link_stayed_up_since_last_read());
+/// assert_eq!(status.to_bits(), 0x7924);
+/// ```
 #[doc(alias = "Status")]
 #[doc(alias = "MII_BMSR")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -503,7 +530,7 @@ impl BasicModeStatus {
         self.0 & 0x0200 != 0
     }
 
-    /// **Extended status support, which is register 15** (bit 8; `BMSR_EXTSTAT` in
+    /// **Extended status support, which is [`EXTENDED_STATUS_REGISTER`]** (bit 8; `BMSR_EXTSTAT` in
     /// `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD).
     #[doc(alias = "BMSR_EXTSTAT")]
     #[must_use]
@@ -590,8 +617,8 @@ impl RegisterValue for BasicModeStatus {
     }
 }
 
-/// **Physical layer device identifier register 1 value**, the first word of the identifier, register
-/// 2 (`MII_PHYIDR1` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD). It is read only, and
+/// **Physical layer device identifier register 1 value**, the first word of the identifier,
+/// [`PHYSICAL_LAYER_DEVICE_ID_1_REGISTER`] (`MII_PHYIDR1` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD). It is read only, and
 /// [`PhysicalLayerDeviceId`] is the two words together.
 #[doc(alias = "MII_PHYIDR1")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -612,8 +639,8 @@ impl RegisterValue for PhysicalLayerDeviceIdRegister1 {
     }
 }
 
-/// **Physical layer device identifier register 2 value**, the second word of the identifier, register
-/// 3 (`MII_PHYIDR2` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD). It is read only, and
+/// **Physical layer device identifier register 2 value**, the second word of the identifier,
+/// [`PHYSICAL_LAYER_DEVICE_ID_2_REGISTER`] (`MII_PHYIDR2` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD). It is read only, and
 /// [`PhysicalLayerDeviceId`] is the two words together.
 #[doc(alias = "MII_PHYIDR2")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -635,10 +662,20 @@ impl RegisterValue for PhysicalLayerDeviceIdRegister2 {
 }
 
 /// **Autonegotiation advertisement register value**, the standard's "Auto-Negotiation
-/// advertisement" register, register 4 (`MII_ANAR` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and
-/// NetBSD).
+/// advertisement" register, [`AUTONEGOTIATION_ADVERTISEMENT_REGISTER`] (`MII_ANAR` in
+/// `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD).
 ///
 /// It decodes the twisted-pair base page of clause 28 only.
+///
+/// # Examples
+///
+/// ```
+/// use ethernet_physical_layer_device::AutonegotiationAdvertisement;
+///
+/// let advertisement =
+///     AutonegotiationAdvertisement::from_bits(0).with_100base_tx_full_duplex(true);
+/// assert!(advertisement.advertises_100base_tx_full_duplex());
+/// ```
 #[doc(alias = "Auto-Negotiation advertisement")]
 #[doc(alias = "MII_ANAR")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -856,10 +893,19 @@ impl RegisterValue for AutonegotiationAdvertisement {
 impl WritableRegisterValue for AutonegotiationAdvertisement {}
 
 /// **Autonegotiation link partner ability register value**, the standard's "Auto-Negotiation link
-/// partner base page ability" register, register 5 (`MII_ANLPAR` in `sys/dev/mii/mii.h` of OpenBSD,
-/// FreeBSD and NetBSD).
+/// partner base page ability" register, [`AUTONEGOTIATION_LINK_PARTNER_ABILITY_REGISTER`]
+/// (`MII_ANLPAR` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD).
 ///
 /// It decodes the twisted-pair base page of clause 28 only.
+///
+/// # Examples
+///
+/// ```
+/// use ethernet_physical_layer_device::AutonegotiationLinkPartnerAbility;
+///
+/// let partner = AutonegotiationLinkPartnerAbility::from_bits(0x01e1);
+/// assert!(partner.link_partner_supports_100base_tx_full_duplex());
+/// ```
 #[doc(alias = "Auto-Negotiation link partner base page ability")]
 #[doc(alias = "MII_ANLPAR")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -997,7 +1043,18 @@ impl RegisterValue for AutonegotiationLinkPartnerAbility {
 }
 
 /// **Autonegotiation expansion register value**, the standard's "Auto-Negotiation expansion"
-/// register, register 6 (`MII_ANER` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD).
+/// register, [`AUTONEGOTIATION_EXPANSION_REGISTER`] (`MII_ANER` in `sys/dev/mii/mii.h` of OpenBSD,
+/// FreeBSD and NetBSD).
+///
+/// # Examples
+///
+/// ```
+/// use ethernet_physical_layer_device::AutonegotiationExpansion;
+///
+/// let expansion = AutonegotiationExpansion::from_bits(0x0001);
+/// assert!(expansion.link_partner_supports_autonegotiation());
+/// assert_eq!(expansion.to_bits(), 0x0001);
+/// ```
 #[doc(alias = "Auto-Negotiation expansion")]
 #[doc(alias = "MII_ANER")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -1088,11 +1145,20 @@ impl RegisterValue for AutonegotiationExpansion {
     }
 }
 
-/// **1000BASE-T control register value**, the standard's `MASTER-SLAVE control` register, register
-/// 9 (`MII_100T2CR` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD; `MII_GTCR` in NetBSD's
-/// `sys/dev/mii/mii.h`).
+/// **1000BASE-T control register value**, the standard's `MASTER-SLAVE control` register,
+/// [`CONTROL_1000BASE_T_REGISTER`] (`MII_100T2CR` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and
+/// NetBSD; `MII_GTCR` in NetBSD's `sys/dev/mii/mii.h`).
 ///
 /// It decodes the 1000BASE-T layout only, not the 100BASE-T2 one.
+///
+/// # Examples
+///
+/// ```
+/// use ethernet_physical_layer_device::Control1000BaseT;
+///
+/// let control = Control1000BaseT::from_bits(0).with_1000base_t_full_duplex(true);
+/// assert!(control.advertises_1000base_t_full_duplex());
+/// ```
 #[doc(alias = "MASTER-SLAVE control")]
 #[doc(alias = "MII_100T2CR")]
 #[doc(alias = "MII_GTCR")]
@@ -1274,11 +1340,21 @@ impl RegisterValue for Control1000BaseT {
 
 impl WritableRegisterValue for Control1000BaseT {}
 
-/// **1000BASE-T status register value**, the standard's `MASTER-SLAVE status` register, register 10
-/// (`MII_100T2SR` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD; `MII_GTSR` in NetBSD's
-/// `sys/dev/mii/mii.h`).
+/// **1000BASE-T status register value**, the standard's `MASTER-SLAVE status` register,
+/// [`STATUS_1000BASE_T_REGISTER`] (`MII_100T2SR` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and
+/// NetBSD; `MII_GTSR` in NetBSD's `sys/dev/mii/mii.h`).
 ///
 /// It decodes the 1000BASE-T layout only, not the 100BASE-T2 one.
+///
+/// # Examples
+///
+/// ```
+/// use ethernet_physical_layer_device::Status1000BaseT;
+///
+/// let status = Status1000BaseT::from_bits(0x0c00);
+/// assert!(status.link_partner_supports_1000base_t_full_duplex());
+/// assert!(status.link_partner_supports_1000base_t_half_duplex());
+/// ```
 #[doc(alias = "MASTER-SLAVE status")]
 #[doc(alias = "MII_100T2SR")]
 #[doc(alias = "MII_GTSR")]
@@ -1384,8 +1460,20 @@ impl RegisterValue for Status1000BaseT {
     }
 }
 
-/// **Extended status register value**, the standard's "Extended status" register, register 15
-/// (`MII_EXTSR` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD).
+/// **Extended status register value**, the standard's "Extended status" register,
+/// [`EXTENDED_STATUS_REGISTER`] (`MII_EXTSR` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and
+/// NetBSD).
+///
+/// # Examples
+///
+/// ```
+/// use ethernet_physical_layer_device::ExtendedStatus;
+///
+/// let extended = ExtendedStatus::from_bits(0x3000);
+/// assert!(extended.supports_1000base_t_full_duplex());
+/// assert!(extended.supports_1000base_t_half_duplex());
+/// assert!(!extended.supports_1000base_x_full_duplex());
+/// ```
 #[doc(alias = "Extended status")]
 #[doc(alias = "MII_EXTSR")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -1453,9 +1541,20 @@ impl RegisterValue for ExtendedStatus {
 }
 
 /// **MultiGBASE-T autonegotiation control 1 register value**, the standard's
-/// `MultiGBASE-T AN control 1` register, register 32 of the autonegotiation device
-/// (`MDIO_AN_10GTANCTRL` in `sys/dev/mii/mdio.h` of NetBSD 10, which NetBSD's development branch
-/// has since renamed).
+/// `MultiGBASE-T AN control 1` register,
+/// [`AUTONEGOTIATION_CONTROL_1_MULTIGBASE_T_REGISTER`] of the
+/// [`AUTONEGOTIATION_MANAGEABLE_DEVICE`] (`MDIO_AN_10GTANCTRL` in `sys/dev/mii/mdio.h` of NetBSD
+/// 10, which NetBSD's development branch has since renamed).
+///
+/// # Examples
+///
+/// ```
+/// use ethernet_physical_layer_device::AutonegotiationControl1MultiGBaseT;
+///
+/// let control = AutonegotiationControl1MultiGBaseT::from_bits(0).with_10gbase_t(true);
+/// assert!(control.advertises_10gbase_t());
+/// assert_eq!(control.to_bits(), 0x1000);
+/// ```
 #[doc(alias = "MultiGBASE-T AN control 1")]
 #[doc(alias = "MDIO_AN_10GTANCTRL")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -1538,29 +1637,30 @@ impl RegisterValue for AutonegotiationControl1MultiGBaseT {
 
 impl WritableRegisterValue for AutonegotiationControl1MultiGBaseT {}
 
-/// **Access function** of register 13, bits 15 and 14: what register 14 stands for.
+/// **Access function** of [`MANAGEABLE_DEVICE_ACCESS_CONTROL_REGISTER`], bits 15 and 14: what
+/// [`MANAGEABLE_DEVICE_ACCESS_ADDRESS_DATA_REGISTER`] stands for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum ManageableDeviceAccessFunction {
-    /// **Address**: register 14 holds the clause 45 register address (`MMDACR_FN_ADDRESS` in
+    /// **Address**: [`MANAGEABLE_DEVICE_ACCESS_ADDRESS_DATA_REGISTER`] holds the clause 45 register address (`MMDACR_FN_ADDRESS` in
     /// `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD).
     Address,
-    /// **Data with no post increment**: register 14 holds the register's word
+    /// **Data with no post increment**: [`MANAGEABLE_DEVICE_ACCESS_ADDRESS_DATA_REGISTER`] holds the register's word
     /// (`MMDACR_FN_DATANPI` in `sys/dev/mii/mii.h` of OpenBSD and FreeBSD, `MMDACR_FN_DATA` in
     /// NetBSD's).
     DataNoPostIncrement,
-    /// **Data with post increment on reads and writes**: register 14 holds the word, and the
+    /// **Data with post increment on reads and writes**: [`MANAGEABLE_DEVICE_ACCESS_ADDRESS_DATA_REGISTER`] holds the word, and the
     /// address goes up by one after each access (`MMDACR_FN_DATAPIRW` in `sys/dev/mii/mii.h` of
     /// OpenBSD and FreeBSD, `MMDACR_FN_DATA_INC_RW` in NetBSD's).
     DataPostIncrementOnReadAndWrite,
-    /// **Data with post increment on writes only**: register 14 holds the word, and the address
+    /// **Data with post increment on writes only**: [`MANAGEABLE_DEVICE_ACCESS_ADDRESS_DATA_REGISTER`] holds the word, and the address
     /// goes up by one after each write (`MMDACR_FN_DATAPIW` in `sys/dev/mii/mii.h` of OpenBSD and
     /// FreeBSD, `MMDACR_FN_DATA_INC_W` in NetBSD's).
     DataPostIncrementOnWriteOnly,
 }
 
 /// **Management data input/output (MDIO) manageable device access control register value**, the
-/// standard's `MMD access control`, register 13 (`MII_MMDACR` in `sys/dev/mii/mii.h` of OpenBSD,
-/// FreeBSD and NetBSD).
+/// standard's `MMD access control`, [`MANAGEABLE_DEVICE_ACCESS_CONTROL_REGISTER`] (`MII_MMDACR` in
+/// `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD).
 #[doc(alias = "MMD access control")]
 #[doc(alias = "MII_MMDACR")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -1652,9 +1752,21 @@ impl RegisterValue for ManageableDeviceAccessControl {
 
 impl WritableRegisterValue for ManageableDeviceAccessControl {}
 
-/// **Physical layer device identifier**: registers 2 and 3 as one 32-bit value, register 2 in the
-/// high half (`MII_PHYIDR1` and `MII_PHYIDR2` in `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and
-/// NetBSD).
+/// **Physical layer device identifier**: [`PHYSICAL_LAYER_DEVICE_ID_1_REGISTER`] and
+/// [`PHYSICAL_LAYER_DEVICE_ID_2_REGISTER`] as one 32-bit value,
+/// [`PHYSICAL_LAYER_DEVICE_ID_1_REGISTER`] in the high half (`MII_PHYIDR1` and `MII_PHYIDR2` in
+/// `sys/dev/mii/mii.h` of OpenBSD, FreeBSD and NetBSD).
+///
+/// # Examples
+///
+/// ```
+/// use ethernet_physical_layer_device::PhysicalLayerDeviceId;
+///
+/// let id = PhysicalLayerDeviceId::from_bits(0x4f51_e91b);
+/// assert_eq!(id.organizationally_unique_id(), 0x00c8_2b5e);
+/// assert_eq!(id.model_number(), 0x11);
+/// assert_eq!(id.revision_number(), 0xb);
+/// ```
 #[doc(alias = "MII_PHYIDR1")]
 #[doc(alias = "MII_PHYIDR2")]
 #[doc(alias = "MII_OUI")]
@@ -1664,13 +1776,14 @@ impl WritableRegisterValue for ManageableDeviceAccessControl {}
 pub struct PhysicalLayerDeviceId(u32);
 
 impl PhysicalLayerDeviceId {
-    /// **Identifier from bits**, the standard's two identifier words, register 2 in the high half.
+    /// **Identifier from bits**, the standard's two identifier words,
+    /// [`PHYSICAL_LAYER_DEVICE_ID_1_REGISTER`] in the high half.
     #[must_use]
     pub const fn from_bits(bits: u32) -> Self {
         Self(bits)
     }
 
-    /// **Bits of the identifier**, register 2 in the high half.
+    /// **Bits of the identifier**, [`PHYSICAL_LAYER_DEVICE_ID_1_REGISTER`] in the high half.
     #[must_use]
     pub const fn to_bits(self) -> u32 {
         self.0
@@ -1689,7 +1802,8 @@ impl PhysicalLayerDeviceId {
         raw.reverse_bits().swap_bytes()
     }
 
-    /// **Model number**, bits 9 to 4 of register 3 (`MII_MODEL` in NetBSD's
+    /// **Model number**, bits 9 to 4 of [`PHYSICAL_LAYER_DEVICE_ID_2_REGISTER`] (`MII_MODEL` in
+    /// NetBSD's
     /// `sys/dev/mii/miivar.h`).
     #[doc(alias = "MII_MODEL")]
     #[must_use]
@@ -1697,7 +1811,8 @@ impl PhysicalLayerDeviceId {
         ((self.0 & 0x03f0) >> 4) as u8
     }
 
-    /// **Revision number**, bits 3 to 0 of register 3 (`MII_REV` in NetBSD's
+    /// **Revision number**, bits 3 to 0 of [`PHYSICAL_LAYER_DEVICE_ID_2_REGISTER`] (`MII_REV` in
+    /// NetBSD's
     /// `sys/dev/mii/miivar.h`).
     #[doc(alias = "MII_REV")]
     #[must_use]

@@ -73,7 +73,7 @@ impl ManagementDataIo for MemoryBus {
     }
 }
 
-fn main() -> Result<(), Infallible> {
+fn main() -> Result<(), Box<dyn core::error::Error>> {
     let mut registers = [0; 32];
     registers[0] = 0x1000; // Autonegotiation is on.
     registers[1] = 0x7924; // The link is up and autonegotiation complete.
@@ -83,7 +83,7 @@ fn main() -> Result<(), Infallible> {
     registers[10] = 0x0c00; // So does the other end.
     registers[15] = 0x3000; // Registers 9 and 10 hold 1000BASE-T abilities.
     let mut bus = MemoryBus(registers);
-    let bus_address = PhysicalLayerDeviceBusAddress::new(0).unwrap();
+    let bus_address = PhysicalLayerDeviceBusAddress::new(0).ok_or("0 is a valid bus address")?;
 
     let status: BasicModeStatus = read_register(&mut bus, bus_address)?;
     assert!(status.is_autonegotiation_complete());
@@ -232,12 +232,12 @@ impl ManagementDataIo for LockedBus {
     }
 }
 
-fn main() -> Result<(), Infallible> {
+fn main() -> Result<(), Box<dyn core::error::Error>> {
     let mut bus = LockedBus {
         locked: Cell::new(false),
         inner: MemoryBus::new(),
     };
-    let bus_address = PhysicalLayerDeviceBusAddress::new(0).unwrap();
+    let bus_address = PhysicalLayerDeviceBusAddress::new(0).ok_or("0 is a valid bus address")?;
 
     let control: AutonegotiationControl1MultiGBaseT = read_register(&mut bus, bus_address)?;
     assert!(!control.advertises_10gbase_t());
@@ -292,13 +292,13 @@ impl ManagementDataIo for MemoryBus {
     }
 }
 
-fn main() -> Result<(), Infallible> {
+fn main() -> Result<(), Box<dyn core::error::Error>> {
     let mut registers = [0; 32];
     registers[0] = 0x0d00; // Powered down and isolated, with full duplex selected.
     registers[2] = 0x4f51; // The high half of the identifier.
     registers[3] = 0xe91b; // The low half.
     let mut bus = MemoryBus(registers);
-    let bus_address = PhysicalLayerDeviceBusAddress::new(0).unwrap();
+    let bus_address = PhysicalLayerDeviceBusAddress::new(0).ok_or("0 is a valid bus address")?;
 
     let id = physical_layer_device_id(&mut bus, bus_address)?;
     assert_eq!(id.to_bits(), 0x4f51_e91b);

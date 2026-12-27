@@ -59,7 +59,9 @@ const fn reports_only_1000base_x(status: BasicModeStatus, extended: ExtendedStat
         && !status.supports_10_megabits_per_second_half_duplex()
 }
 
-/// Whether registers 9 and 10 hold 1000BASE-T abilities, which can give a gigabit link.
+/// Whether [`CONTROL_1000BASE_T_REGISTER`](crate::CONTROL_1000BASE_T_REGISTER) and
+/// [`STATUS_1000BASE_T_REGISTER`](crate::STATUS_1000BASE_T_REGISTER) hold 1000BASE-T abilities,
+/// which can give a gigabit link.
 pub(crate) const fn has_1000base_t_registers(
     status: BasicModeStatus,
     extended: ExtendedStatus,
@@ -69,7 +71,8 @@ pub(crate) const fn has_1000base_t_registers(
             || extended.supports_1000base_t_half_duplex())
 }
 
-/// The link with autonegotiation off: the speed and duplex that register 0 selects.
+/// The link with autonegotiation off: the speed and duplex that
+/// [`BASIC_MODE_CONTROL_REGISTER`](crate::BASIC_MODE_CONTROL_REGISTER) selects.
 const fn forced_link(control: BasicModeControl) -> Link {
     let speed = match control.speed_selection() {
         Some(selection) => Some(selection.megabits_per_second()),

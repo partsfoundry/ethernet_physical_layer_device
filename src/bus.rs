@@ -3,7 +3,8 @@
 //! registers.
 //!
 //! The clauses are those of IEEE (Institute of Electrical and Electronics Engineers) 802.3. The
-//! window is registers 13 and 14.
+//! window is registers 13 and 14, [`MANAGEABLE_DEVICE_ACCESS_CONTROL_REGISTER`] and
+//! [`MANAGEABLE_DEVICE_ACCESS_ADDRESS_DATA_REGISTER`].
 
 use crate::address::{
     ClauseFortyFiveRegister, ClauseTwentyTwoRegister, ManageableDeviceAddress,
@@ -48,6 +49,40 @@ use crate::registers::{
 /// helper an inner bus that does not lock, or writes the five calls itself.
 ///
 /// A direct call to a helper bypasses any override, so drivers call the trait methods.
+///
+/// # Examples
+///
+/// ```
+/// use core::convert::Infallible;
+///
+/// use ethernet_physical_layer_device::{
+///     ClauseTwentyTwoRegister, ManagementDataIo, PhysicalLayerDeviceBusAddress,
+/// };
+///
+/// struct MemoryBus([u16; 32]);
+///
+/// impl ManagementDataIo for MemoryBus {
+///     type Error = Infallible;
+///
+///     fn read(
+///         &mut self,
+///         _bus_address: PhysicalLayerDeviceBusAddress,
+///         register: ClauseTwentyTwoRegister,
+///     ) -> Result<u16, Infallible> {
+///         Ok(self.0[usize::from(register.get())])
+///     }
+///
+///     fn write(
+///         &mut self,
+///         _bus_address: PhysicalLayerDeviceBusAddress,
+///         register: ClauseTwentyTwoRegister,
+///         value: u16,
+///     ) -> Result<(), Infallible> {
+///         self.0[usize::from(register.get())] = value;
+///         Ok(())
+///     }
+/// }
+/// ```
 pub trait ManagementDataIo {
     /// **Bus error**, what a failed read or write returns.
     type Error: core::fmt::Debug;
@@ -60,6 +95,46 @@ pub trait ManagementDataIo {
     /// # Errors
     ///
     /// The error of the bus, when this read fails.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # fn main() -> Result<(), Box<dyn core::error::Error>> {
+    /// use core::convert::Infallible;
+    ///
+    /// use ethernet_physical_layer_device::{
+    ///     ClauseTwentyTwoRegister,
+    ///     ManagementDataIo,
+    ///     PhysicalLayerDeviceBusAddress,
+    /// };
+    /// # struct MemoryBus([u16; 32]);
+    /// # impl ManagementDataIo for MemoryBus {
+    /// #     type Error = Infallible;
+    /// #     fn read(
+    /// #         &mut self,
+    /// #         _bus_address: PhysicalLayerDeviceBusAddress,
+    /// #         register: ClauseTwentyTwoRegister,
+    /// #     ) -> Result<u16, Infallible> {
+    /// #         Ok(self.0[usize::from(register.get())])
+    /// #     }
+    /// #     fn write(
+    /// #         &mut self,
+    /// #         _bus_address: PhysicalLayerDeviceBusAddress,
+    /// #         register: ClauseTwentyTwoRegister,
+    /// #         value: u16,
+    /// #     ) -> Result<(), Infallible> {
+    /// #         self.0[usize::from(register.get())] = value;
+    /// #         Ok(())
+    /// #     }
+    /// # }
+    /// let mut bus = MemoryBus([0; 32]);
+    /// bus.0[1] = 0x7924;
+    /// let address = PhysicalLayerDeviceBusAddress::new(0).ok_or("0 is a valid address")?;
+    /// let register = ClauseTwentyTwoRegister::new(1).ok_or("1 is a valid address")?;
+    /// assert_eq!(bus.read(address, register)?, 0x7924);
+    /// # Ok(())
+    /// # }
+    /// ```
     fn read(
         &mut self,
         bus_address: PhysicalLayerDeviceBusAddress,
@@ -74,6 +149,46 @@ pub trait ManagementDataIo {
     /// # Errors
     ///
     /// The error of the bus, when this write fails.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # fn main() -> Result<(), Box<dyn core::error::Error>> {
+    /// use core::convert::Infallible;
+    ///
+    /// use ethernet_physical_layer_device::{
+    ///     ClauseTwentyTwoRegister,
+    ///     ManagementDataIo,
+    ///     PhysicalLayerDeviceBusAddress,
+    /// };
+    /// # struct MemoryBus([u16; 32]);
+    /// # impl ManagementDataIo for MemoryBus {
+    /// #     type Error = Infallible;
+    /// #     fn read(
+    /// #         &mut self,
+    /// #         _bus_address: PhysicalLayerDeviceBusAddress,
+    /// #         register: ClauseTwentyTwoRegister,
+    /// #     ) -> Result<u16, Infallible> {
+    /// #         Ok(self.0[usize::from(register.get())])
+    /// #     }
+    /// #     fn write(
+    /// #         &mut self,
+    /// #         _bus_address: PhysicalLayerDeviceBusAddress,
+    /// #         register: ClauseTwentyTwoRegister,
+    /// #         value: u16,
+    /// #     ) -> Result<(), Infallible> {
+    /// #         self.0[usize::from(register.get())] = value;
+    /// #         Ok(())
+    /// #     }
+    /// # }
+    /// let mut bus = MemoryBus([0; 32]);
+    /// let address = PhysicalLayerDeviceBusAddress::new(0).ok_or("0 is a valid address")?;
+    /// let register = ClauseTwentyTwoRegister::new(0).ok_or("0 is a valid address")?;
+    /// bus.write(address, register, 0x1000)?;
+    /// assert_eq!(bus.0[0], 0x1000);
+    /// # Ok(())
+    /// # }
+    /// ```
     fn write(
         &mut self,
         bus_address: PhysicalLayerDeviceBusAddress,
@@ -93,6 +208,52 @@ pub trait ManagementDataIo {
     /// # Errors
     ///
     /// The error of the first call of the window sequence that fails.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # fn main() -> Result<(), Box<dyn core::error::Error>> {
+    /// use core::convert::Infallible;
+    ///
+    /// use ethernet_physical_layer_device::{
+    ///     ClauseFortyFiveRegister,
+    ///     ClauseTwentyTwoRegister,
+    ///     MANAGEABLE_DEVICE_ACCESS_CONTROL_REGISTER,
+    ///     ManageableDeviceAddress,
+    ///     ManagementDataIo,
+    ///     PhysicalLayerDeviceBusAddress,
+    /// };
+    /// # struct ConstantBus;
+    /// # impl ManagementDataIo for ConstantBus {
+    /// #     type Error = Infallible;
+    /// #     fn read(
+    /// #         &mut self,
+    /// #         _bus_address: PhysicalLayerDeviceBusAddress,
+    /// #         _register: ClauseTwentyTwoRegister,
+    /// #     ) -> Result<u16, Infallible> {
+    /// #         Ok(0x2210)
+    /// #     }
+    /// #     fn write(
+    /// #         &mut self,
+    /// #         _bus_address: PhysicalLayerDeviceBusAddress,
+    /// #         _register: ClauseTwentyTwoRegister,
+    /// #         _value: u16,
+    /// #     ) -> Result<(), Infallible> {
+    /// #         Ok(())
+    /// #     }
+    /// # }
+    /// let mut bus = ConstantBus;
+    /// let address = PhysicalLayerDeviceBusAddress::new(0).ok_or("0 is a valid address")?;
+    /// let device = ManageableDeviceAddress::new(7).ok_or("7 is a valid address")?;
+    /// let value = bus.read_manageable_device_register(
+    ///     address,
+    ///     device,
+    ///     ClauseFortyFiveRegister::new(32),
+    /// )?;
+    /// assert_eq!(value, 0x2210);
+    /// # Ok(())
+    /// # }
+    /// ```
     fn read_manageable_device_register(
         &mut self,
         bus_address: PhysicalLayerDeviceBusAddress,
@@ -114,6 +275,54 @@ pub trait ManagementDataIo {
     /// # Errors
     ///
     /// The error of the first call of the window sequence that fails.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # fn main() -> Result<(), Box<dyn core::error::Error>> {
+    /// use core::convert::Infallible;
+    ///
+    /// use ethernet_physical_layer_device::{
+    ///     ClauseFortyFiveRegister,
+    ///     ClauseTwentyTwoRegister,
+    ///     MANAGEABLE_DEVICE_ACCESS_CONTROL_REGISTER,
+    ///     ManageableDeviceAddress,
+    ///     ManagementDataIo,
+    ///     PhysicalLayerDeviceBusAddress,
+    /// };
+    /// # struct MemoryBus([u16; 32]);
+    /// # impl ManagementDataIo for MemoryBus {
+    /// #     type Error = Infallible;
+    /// #     fn read(
+    /// #         &mut self,
+    /// #         _bus_address: PhysicalLayerDeviceBusAddress,
+    /// #         register: ClauseTwentyTwoRegister,
+    /// #     ) -> Result<u16, Infallible> {
+    /// #         Ok(self.0[usize::from(register.get())])
+    /// #     }
+    /// #     fn write(
+    /// #         &mut self,
+    /// #         _bus_address: PhysicalLayerDeviceBusAddress,
+    /// #         register: ClauseTwentyTwoRegister,
+    /// #         value: u16,
+    /// #     ) -> Result<(), Infallible> {
+    /// #         self.0[usize::from(register.get())] = value;
+    /// #         Ok(())
+    /// #     }
+    /// # }
+    /// let mut bus = MemoryBus([0; 32]);
+    /// let address = PhysicalLayerDeviceBusAddress::new(0).ok_or("0 is a valid address")?;
+    /// let device = ManageableDeviceAddress::new(7).ok_or("7 is a valid address")?;
+    /// bus.write_manageable_device_register(
+    ///     address,
+    ///     device,
+    ///     ClauseFortyFiveRegister::new(32),
+    ///     0x0220,
+    /// )?;
+    /// assert_eq!(bus.0[usize::from(MANAGEABLE_DEVICE_ACCESS_CONTROL_REGISTER.get())], 0);
+    /// # Ok(())
+    /// # }
+    /// ```
     fn write_manageable_device_register(
         &mut self,
         bus_address: PhysicalLayerDeviceBusAddress,
@@ -173,6 +382,48 @@ impl<T: ManagementDataIo + ?Sized> ManagementDataIo for &mut T {
 /// # Errors
 ///
 /// The error of the clause 22 read, or of the clause 45 read, when it fails.
+///
+/// # Examples
+///
+/// ```
+/// # fn main() -> Result<(), Box<dyn core::error::Error>> {
+/// use core::convert::Infallible;
+///
+/// use ethernet_physical_layer_device::{
+///     BasicModeStatus,
+///     ClauseTwentyTwoRegister,
+///     ManagementDataIo,
+///     PhysicalLayerDeviceBusAddress,
+///     read_register,
+/// };
+/// # struct MemoryBus([u16; 32]);
+/// # impl ManagementDataIo for MemoryBus {
+/// #     type Error = Infallible;
+/// #     fn read(
+/// #         &mut self,
+/// #         _bus_address: PhysicalLayerDeviceBusAddress,
+/// #         register: ClauseTwentyTwoRegister,
+/// #     ) -> Result<u16, Infallible> {
+/// #         Ok(self.0[usize::from(register.get())])
+/// #     }
+/// #     fn write(
+/// #         &mut self,
+/// #         _bus_address: PhysicalLayerDeviceBusAddress,
+/// #         register: ClauseTwentyTwoRegister,
+/// #         value: u16,
+/// #     ) -> Result<(), Infallible> {
+/// #         self.0[usize::from(register.get())] = value;
+/// #         Ok(())
+/// #     }
+/// # }
+/// let mut bus = MemoryBus([0; 32]);
+/// bus.0[1] = 0x7924;
+/// let address = PhysicalLayerDeviceBusAddress::new(0).ok_or("0 is a valid address")?;
+/// let status: BasicModeStatus = read_register(&mut bus, address)?;
+/// assert!(status.is_autonegotiation_complete());
+/// # Ok(())
+/// # }
+/// ```
 pub fn read_register<T: RegisterValue, B: ManagementDataIo + ?Sized>(
     bus: &mut B,
     bus_address: PhysicalLayerDeviceBusAddress,
@@ -193,6 +444,50 @@ pub fn read_register<T: RegisterValue, B: ManagementDataIo + ?Sized>(
 /// # Errors
 ///
 /// The error of the clause 22 write, or of the clause 45 write, when it fails.
+///
+/// # Examples
+///
+/// ```
+/// # fn main() -> Result<(), Box<dyn core::error::Error>> {
+/// use core::convert::Infallible;
+///
+/// use ethernet_physical_layer_device::{
+///     BasicModeControl,
+///     ClauseTwentyTwoRegister,
+///     ManagementDataIo,
+///     PhysicalLayerDeviceBusAddress,
+///     read_register,
+///     write_register,
+/// };
+/// # struct MemoryBus([u16; 32]);
+/// # impl ManagementDataIo for MemoryBus {
+/// #     type Error = Infallible;
+/// #     fn read(
+/// #         &mut self,
+/// #         _bus_address: PhysicalLayerDeviceBusAddress,
+/// #         register: ClauseTwentyTwoRegister,
+/// #     ) -> Result<u16, Infallible> {
+/// #         Ok(self.0[usize::from(register.get())])
+/// #     }
+/// #     fn write(
+/// #         &mut self,
+/// #         _bus_address: PhysicalLayerDeviceBusAddress,
+/// #         register: ClauseTwentyTwoRegister,
+/// #         value: u16,
+/// #     ) -> Result<(), Infallible> {
+/// #         self.0[usize::from(register.get())] = value;
+/// #         Ok(())
+/// #     }
+/// # }
+/// let mut bus = MemoryBus([0; 32]);
+/// let address = PhysicalLayerDeviceBusAddress::new(0).ok_or("0 is a valid address")?;
+/// let control: BasicModeControl = read_register(&mut bus, address)?;
+/// write_register(&mut bus, address, control.with_loopback(true))?;
+/// let control: BasicModeControl = read_register(&mut bus, address)?;
+/// assert!(control.is_loopback_enabled());
+/// # Ok(())
+/// # }
+/// ```
 pub fn write_register<T: WritableRegisterValue, B: ManagementDataIo + ?Sized>(
     bus: &mut B,
     bus_address: PhysicalLayerDeviceBusAddress,
@@ -218,6 +513,49 @@ pub fn write_register<T: WritableRegisterValue, B: ManagementDataIo + ?Sized>(
 ///
 /// The error of the read when it fails, in which case nothing is written; otherwise the error of
 /// the write when it fails.
+///
+/// # Examples
+///
+/// ```
+/// # fn main() -> Result<(), Box<dyn core::error::Error>> {
+/// use core::convert::Infallible;
+///
+/// use ethernet_physical_layer_device::{
+///     BasicModeControl,
+///     ClauseTwentyTwoRegister,
+///     ManagementDataIo,
+///     PhysicalLayerDeviceBusAddress,
+///     modify_register,
+/// };
+/// # struct MemoryBus([u16; 32]);
+/// # impl ManagementDataIo for MemoryBus {
+/// #     type Error = Infallible;
+/// #     fn read(
+/// #         &mut self,
+/// #         _bus_address: PhysicalLayerDeviceBusAddress,
+/// #         register: ClauseTwentyTwoRegister,
+/// #     ) -> Result<u16, Infallible> {
+/// #         Ok(self.0[usize::from(register.get())])
+/// #     }
+/// #     fn write(
+/// #         &mut self,
+/// #         _bus_address: PhysicalLayerDeviceBusAddress,
+/// #         register: ClauseTwentyTwoRegister,
+/// #         value: u16,
+/// #     ) -> Result<(), Infallible> {
+/// #         self.0[usize::from(register.get())] = value;
+/// #         Ok(())
+/// #     }
+/// # }
+/// let mut bus = MemoryBus([0; 32]);
+/// let address = PhysicalLayerDeviceBusAddress::new(0).ok_or("0 is a valid address")?;
+/// let control = modify_register(&mut bus, address, |control: BasicModeControl| {
+///     control.with_autonegotiation(true)
+/// })?;
+/// assert!(control.is_autonegotiation_enabled());
+/// # Ok(())
+/// # }
+/// ```
 pub fn modify_register<T: WritableRegisterValue, B: ManagementDataIo + ?Sized>(
     bus: &mut B,
     bus_address: PhysicalLayerDeviceBusAddress,
@@ -228,9 +566,12 @@ pub fn modify_register<T: WritableRegisterValue, B: ManagementDataIo + ?Sized>(
     Ok(value)
 }
 
-/// **Clause 45 register read through the access window**, registers 13 and 14 of clause 22, in five
-/// calls of [`ManagementDataIo::read`] and [`ManagementDataIo::write`]. The last one writes 0 to
-/// register 13, as OpenBSD's `igc` driver does (`__igc_access_xmdio_reg` in
+/// **Clause 45 register read through the access window**,
+/// [`MANAGEABLE_DEVICE_ACCESS_CONTROL_REGISTER`] and
+/// [`MANAGEABLE_DEVICE_ACCESS_ADDRESS_DATA_REGISTER`] of clause 22, in five calls of
+/// [`ManagementDataIo::read`] and [`ManagementDataIo::write`]. The last one writes 0 to
+/// [`MANAGEABLE_DEVICE_ACCESS_CONTROL_REGISTER`], as OpenBSD's `igc` driver does
+/// (`__igc_access_xmdio_reg` in
 /// `sys/dev/pci/igc_phy.c`).
 ///
 /// A direct call to this helper bypasses any override of
@@ -244,6 +585,54 @@ pub fn modify_register<T: WritableRegisterValue, B: ManagementDataIo + ?Sized>(
 ///
 /// The error of the first of the five calls that fails. No later call is made. Register 13 is not
 /// restored, so it can still select the device and function of the failed access.
+///
+/// # Examples
+///
+/// ```
+/// # fn main() -> Result<(), Box<dyn core::error::Error>> {
+/// use core::convert::Infallible;
+///
+/// use ethernet_physical_layer_device::{
+///     ClauseFortyFiveRegister,
+///     ClauseTwentyTwoRegister,
+///     MANAGEABLE_DEVICE_ACCESS_CONTROL_REGISTER,
+///     ManageableDeviceAddress,
+///     ManagementDataIo,
+///     PhysicalLayerDeviceBusAddress,
+///     read_through_access_window,
+/// };
+/// # struct ConstantBus;
+/// # impl ManagementDataIo for ConstantBus {
+/// #     type Error = Infallible;
+/// #     fn read(
+/// #         &mut self,
+/// #         _bus_address: PhysicalLayerDeviceBusAddress,
+/// #         _register: ClauseTwentyTwoRegister,
+/// #     ) -> Result<u16, Infallible> {
+/// #         Ok(0x2210)
+/// #     }
+/// #     fn write(
+/// #         &mut self,
+/// #         _bus_address: PhysicalLayerDeviceBusAddress,
+/// #         _register: ClauseTwentyTwoRegister,
+/// #         _value: u16,
+/// #     ) -> Result<(), Infallible> {
+/// #         Ok(())
+/// #     }
+/// # }
+/// let mut bus = ConstantBus;
+/// let address = PhysicalLayerDeviceBusAddress::new(0).ok_or("0 is a valid address")?;
+/// let device = ManageableDeviceAddress::new(7).ok_or("7 is a valid address")?;
+/// let value = read_through_access_window(
+///     &mut bus,
+///     address,
+///     device,
+///     ClauseFortyFiveRegister::new(32),
+/// )?;
+/// assert_eq!(value, 0x2210);
+/// # Ok(())
+/// # }
+/// ```
 pub fn read_through_access_window<B: ManagementDataIo + ?Sized>(
     bus: &mut B,
     bus_address: PhysicalLayerDeviceBusAddress,
@@ -256,8 +645,11 @@ pub fn read_through_access_window<B: ManagementDataIo + ?Sized>(
     Ok(value)
 }
 
-/// **Clause 45 register write through the access window**, registers 13 and 14 of clause 22, in
-/// five calls of [`ManagementDataIo::write`]. The last one writes 0 to register 13, as OpenBSD's
+/// **Clause 45 register write through the access window**,
+/// [`MANAGEABLE_DEVICE_ACCESS_CONTROL_REGISTER`] and
+/// [`MANAGEABLE_DEVICE_ACCESS_ADDRESS_DATA_REGISTER`] of clause 22, in five calls of
+/// [`ManagementDataIo::write`]. The last one writes 0 to
+/// [`MANAGEABLE_DEVICE_ACCESS_CONTROL_REGISTER`], as OpenBSD's
 /// `igc` driver does (`__igc_access_xmdio_reg` in `sys/dev/pci/igc_phy.c`).
 ///
 /// A direct call to this helper bypasses any override of
@@ -271,6 +663,56 @@ pub fn read_through_access_window<B: ManagementDataIo + ?Sized>(
 ///
 /// The error of the first of the five calls that fails. No later call is made. Register 13 is not
 /// restored, so it can still select the device and function of the failed access.
+///
+/// # Examples
+///
+/// ```
+/// # fn main() -> Result<(), Box<dyn core::error::Error>> {
+/// use core::convert::Infallible;
+///
+/// use ethernet_physical_layer_device::{
+///     ClauseFortyFiveRegister,
+///     ClauseTwentyTwoRegister,
+///     MANAGEABLE_DEVICE_ACCESS_CONTROL_REGISTER,
+///     ManageableDeviceAddress,
+///     ManagementDataIo,
+///     PhysicalLayerDeviceBusAddress,
+///     write_through_access_window,
+/// };
+/// # struct MemoryBus([u16; 32]);
+/// # impl ManagementDataIo for MemoryBus {
+/// #     type Error = Infallible;
+/// #     fn read(
+/// #         &mut self,
+/// #         _bus_address: PhysicalLayerDeviceBusAddress,
+/// #         register: ClauseTwentyTwoRegister,
+/// #     ) -> Result<u16, Infallible> {
+/// #         Ok(self.0[usize::from(register.get())])
+/// #     }
+/// #     fn write(
+/// #         &mut self,
+/// #         _bus_address: PhysicalLayerDeviceBusAddress,
+/// #         register: ClauseTwentyTwoRegister,
+/// #         value: u16,
+/// #     ) -> Result<(), Infallible> {
+/// #         self.0[usize::from(register.get())] = value;
+/// #         Ok(())
+/// #     }
+/// # }
+/// let mut bus = MemoryBus([0; 32]);
+/// let address = PhysicalLayerDeviceBusAddress::new(0).ok_or("0 is a valid address")?;
+/// let device = ManageableDeviceAddress::new(7).ok_or("7 is a valid address")?;
+/// write_through_access_window(
+///     &mut bus,
+///     address,
+///     device,
+///     ClauseFortyFiveRegister::new(32),
+///     0x0220,
+/// )?;
+/// assert_eq!(bus.0[usize::from(MANAGEABLE_DEVICE_ACCESS_CONTROL_REGISTER.get())], 0);
+/// # Ok(())
+/// # }
+/// ```
 pub fn write_through_access_window<B: ManagementDataIo + ?Sized>(
     bus: &mut B,
     bus_address: PhysicalLayerDeviceBusAddress,
@@ -287,7 +729,8 @@ pub fn write_through_access_window<B: ManagementDataIo + ?Sized>(
     close_access_window(bus, bus_address)
 }
 
-/// The three writes that leave register 14 standing for `register` of `device`.
+/// The three writes that leave [`MANAGEABLE_DEVICE_ACCESS_ADDRESS_DATA_REGISTER`] standing for
+/// `register` of `device`.
 fn open_access_window<B: ManagementDataIo + ?Sized>(
     bus: &mut B,
     bus_address: PhysicalLayerDeviceBusAddress,
@@ -317,7 +760,7 @@ fn open_access_window<B: ManagementDataIo + ?Sized>(
     )
 }
 
-/// The write of 0 to register 13 that ends a window sequence.
+/// The write of 0 to [`MANAGEABLE_DEVICE_ACCESS_CONTROL_REGISTER`] that ends a window sequence.
 fn close_access_window<B: ManagementDataIo + ?Sized>(
     bus: &mut B,
     bus_address: PhysicalLayerDeviceBusAddress,
