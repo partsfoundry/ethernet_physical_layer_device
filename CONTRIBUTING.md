@@ -104,3 +104,10 @@ leaves a commit with none of them set untouched; a merge commit is exempt. The `
 request names another lane owner than the worktree's `lane.owner`; they allow where `lane.owner` is
 unset, as in a contributor's checkout. The hooks run only in your local checkout, and no pull
 request check depends on them.
+
+## Fuzzing
+
+No fuzz target applies: the crate decodes no bytes, and every function takes register addresses,
+typed register values and the caller's own `ManagementDataIo` bus, and returns a register value
+or an `ethernet_link_state::Link`. Bytes meet this vocabulary in a driver's register decode, so
+a target that drives one belongs to that driver.
