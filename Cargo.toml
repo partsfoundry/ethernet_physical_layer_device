@@ -9,6 +9,7 @@ repository = "https://github.com/partsfoundry/ethernet_physical_layer_device"
 readme = "README.md"
 keywords = ["ethernet", "phy", "mdio", "no-std", "kani"]
 categories = ["no-std", "embedded", "network-programming", "hardware-support"]
+include = ["/src/**", "/falsifications/**", "/README.md", "/CHANGELOG.md", "/LICENSE-APACHE", "/LICENSE-MIT"]
 publish = false     # held until the maintainers decide the first release
 
 [lints.rust]

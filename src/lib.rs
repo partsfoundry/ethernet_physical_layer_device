@@ -1,8 +1,9 @@
 //! The registers and the link decode of an Ethernet physical (PHY) layer device.
 //!
 //! The registers are the clause 22 registers of IEEE (Institute of Electrical and Electronics
-//! Engineers) 802.3 and clause 45 register 7.32 (the MultiGBASE-T autonegotiation control 1
-//! register), and the decode goes from the clause 22 registers to a link's speed and duplex. The
+//! Engineers) 802.3 and clause 45 register 7.32 ([`AUTONEGOTIATION_CONTROL_1_MULTIGBASE_T_REGISTER`],
+//! the MultiGBASE-T autonegotiation control 1 register), and the decode goes from the clause 22
+//! registers to a link's speed and duplex. The
 //! crate is `no_std` and contains no `unsafe` code. This version holds the bus and register
 //! addresses and typed values for the registers it decodes, the trait a driver implements for its
 //! management data input/output (MDIO) bus, typed reads and writes of those registers, the access
@@ -12,6 +13,8 @@
 //!
 //! Name: ratified 2026-12-08 (UTC).
 //!
+
+#![doc = include_str!("../README.md")]
 
 //! # License
 //!
@@ -92,8 +95,3 @@ mod tests;
 
 #[cfg(kani)]
 mod verification;
-
-/// Runs the README's examples as doc tests, so the README cannot drift from the code.
-#[cfg(doctest)]
-#[doc = include_str!("../README.md")]
-struct ReadmeExamples;
