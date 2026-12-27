@@ -35,19 +35,10 @@ use crate::registers::{
 /// # struct MemoryBus([u16; 32]);
 /// # impl ManagementDataIo for MemoryBus {
 /// #     type Error = Infallible;
-/// #     fn read(
-/// #         &mut self,
-/// #         _bus_address: PhysicalLayerDeviceBusAddress,
-/// #         register: ClauseTwentyTwoRegister,
-/// #     ) -> Result<u16, Infallible> {
+/// #     fn read(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister) -> Result<u16, Infallible> {
 /// #         Ok(self.0[usize::from(register.get())])
 /// #     }
-/// #     fn write(
-/// #         &mut self,
-/// #         _bus_address: PhysicalLayerDeviceBusAddress,
-/// #         register: ClauseTwentyTwoRegister,
-/// #         value: u16,
-/// #     ) -> Result<(), Infallible> {
+/// #     fn write(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister, value: u16) -> Result<(), Infallible> {
 /// #         self.0[usize::from(register.get())] = value;
 /// #         Ok(())
 /// #     }
@@ -104,19 +95,10 @@ fn read_current_status<B: ManagementDataIo + ?Sized>(
 /// # struct MemoryBus([u16; 32]);
 /// # impl ManagementDataIo for MemoryBus {
 /// #     type Error = Infallible;
-/// #     fn read(
-/// #         &mut self,
-/// #         _bus_address: PhysicalLayerDeviceBusAddress,
-/// #         register: ClauseTwentyTwoRegister,
-/// #     ) -> Result<u16, Infallible> {
+/// #     fn read(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister) -> Result<u16, Infallible> {
 /// #         Ok(self.0[usize::from(register.get())])
 /// #     }
-/// #     fn write(
-/// #         &mut self,
-/// #         _bus_address: PhysicalLayerDeviceBusAddress,
-/// #         register: ClauseTwentyTwoRegister,
-/// #         value: u16,
-/// #     ) -> Result<(), Infallible> {
+/// #     fn write(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister, value: u16) -> Result<(), Infallible> {
 /// #         self.0[usize::from(register.get())] = value;
 /// #         Ok(())
 /// #     }
@@ -144,6 +126,7 @@ pub fn is_link_up<B: ManagementDataIo + ?Sized>(
 /// The error of the read when it fails, in which case nothing is written; otherwise the error of
 /// the write when it fails.
 ///
+//
 /// # Examples
 ///
 /// ```
@@ -161,19 +144,10 @@ pub fn is_link_up<B: ManagementDataIo + ?Sized>(
 /// # struct MemoryBus([u16; 32]);
 /// # impl ManagementDataIo for MemoryBus {
 /// #     type Error = Infallible;
-/// #     fn read(
-/// #         &mut self,
-/// #         _bus_address: PhysicalLayerDeviceBusAddress,
-/// #         register: ClauseTwentyTwoRegister,
-/// #     ) -> Result<u16, Infallible> {
+/// #     fn read(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister) -> Result<u16, Infallible> {
 /// #         Ok(self.0[usize::from(register.get())])
 /// #     }
-/// #     fn write(
-/// #         &mut self,
-/// #         _bus_address: PhysicalLayerDeviceBusAddress,
-/// #         register: ClauseTwentyTwoRegister,
-/// #         value: u16,
-/// #     ) -> Result<(), Infallible> {
+/// #     fn write(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister, value: u16) -> Result<(), Infallible> {
 /// #         self.0[usize::from(register.get())] = value;
 /// #         Ok(())
 /// #     }
@@ -236,7 +210,8 @@ pub fn restart_autonegotiation<B: ManagementDataIo + ?Sized>(
 /// # Errors
 ///
 /// The error of the first read that fails. No later read is made.
-///
+//
+//
 /// # Examples
 ///
 /// ```
@@ -256,22 +231,14 @@ pub fn restart_autonegotiation<B: ManagementDataIo + ?Sized>(
 ///     PhysicalLayerDeviceBusAddress,
 ///     read_link,
 /// };
+//
 /// # struct MemoryBus([u16; 32]);
 /// # impl ManagementDataIo for MemoryBus {
 /// #     type Error = Infallible;
-/// #     fn read(
-/// #         &mut self,
-/// #         _bus_address: PhysicalLayerDeviceBusAddress,
-/// #         register: ClauseTwentyTwoRegister,
-/// #     ) -> Result<u16, Infallible> {
+/// #     fn read(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister) -> Result<u16, Infallible> {
 /// #         Ok(self.0[usize::from(register.get())])
 /// #     }
-/// #     fn write(
-/// #         &mut self,
-/// #         _bus_address: PhysicalLayerDeviceBusAddress,
-/// #         register: ClauseTwentyTwoRegister,
-/// #         value: u16,
-/// #     ) -> Result<(), Infallible> {
+/// #     fn write(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister, value: u16) -> Result<(), Infallible> {
 /// #         self.0[usize::from(register.get())] = value;
 /// #         Ok(())
 /// #     }

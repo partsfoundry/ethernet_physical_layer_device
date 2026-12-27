@@ -49,7 +49,7 @@ use crate::registers::{
 /// helper an inner bus that does not lock, or writes the five calls itself.
 ///
 /// A direct call to a helper bypasses any override, so drivers call the trait methods.
-///
+//
 /// # Examples
 ///
 /// ```
@@ -63,21 +63,10 @@ use crate::registers::{
 ///
 /// impl ManagementDataIo for MemoryBus {
 ///     type Error = Infallible;
-///
-///     fn read(
-///         &mut self,
-///         _bus_address: PhysicalLayerDeviceBusAddress,
-///         register: ClauseTwentyTwoRegister,
-///     ) -> Result<u16, Infallible> {
+///     fn read(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister) -> Result<u16, Infallible> {
 ///         Ok(self.0[usize::from(register.get())])
 ///     }
-///
-///     fn write(
-///         &mut self,
-///         _bus_address: PhysicalLayerDeviceBusAddress,
-///         register: ClauseTwentyTwoRegister,
-///         value: u16,
-///     ) -> Result<(), Infallible> {
+///     fn write(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister, value: u16) -> Result<(), Infallible> {
 ///         self.0[usize::from(register.get())] = value;
 ///         Ok(())
 ///     }
@@ -110,19 +99,10 @@ pub trait ManagementDataIo {
     /// # struct MemoryBus([u16; 32]);
     /// # impl ManagementDataIo for MemoryBus {
     /// #     type Error = Infallible;
-    /// #     fn read(
-    /// #         &mut self,
-    /// #         _bus_address: PhysicalLayerDeviceBusAddress,
-    /// #         register: ClauseTwentyTwoRegister,
-    /// #     ) -> Result<u16, Infallible> {
+    /// #     fn read(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister) -> Result<u16, Infallible> {
     /// #         Ok(self.0[usize::from(register.get())])
     /// #     }
-    /// #     fn write(
-    /// #         &mut self,
-    /// #         _bus_address: PhysicalLayerDeviceBusAddress,
-    /// #         register: ClauseTwentyTwoRegister,
-    /// #         value: u16,
-    /// #     ) -> Result<(), Infallible> {
+    /// #     fn write(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister, value: u16) -> Result<(), Infallible> {
     /// #         self.0[usize::from(register.get())] = value;
     /// #         Ok(())
     /// #     }
@@ -164,19 +144,10 @@ pub trait ManagementDataIo {
     /// # struct MemoryBus([u16; 32]);
     /// # impl ManagementDataIo for MemoryBus {
     /// #     type Error = Infallible;
-    /// #     fn read(
-    /// #         &mut self,
-    /// #         _bus_address: PhysicalLayerDeviceBusAddress,
-    /// #         register: ClauseTwentyTwoRegister,
-    /// #     ) -> Result<u16, Infallible> {
+    /// #     fn read(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister) -> Result<u16, Infallible> {
     /// #         Ok(self.0[usize::from(register.get())])
     /// #     }
-    /// #     fn write(
-    /// #         &mut self,
-    /// #         _bus_address: PhysicalLayerDeviceBusAddress,
-    /// #         register: ClauseTwentyTwoRegister,
-    /// #         value: u16,
-    /// #     ) -> Result<(), Infallible> {
+    /// #     fn write(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister, value: u16) -> Result<(), Infallible> {
     /// #         self.0[usize::from(register.get())] = value;
     /// #         Ok(())
     /// #     }
@@ -209,6 +180,7 @@ pub trait ManagementDataIo {
     ///
     /// The error of the first call of the window sequence that fails.
     ///
+    //
     /// # Examples
     ///
     /// ```
@@ -226,19 +198,10 @@ pub trait ManagementDataIo {
     /// # struct ConstantBus;
     /// # impl ManagementDataIo for ConstantBus {
     /// #     type Error = Infallible;
-    /// #     fn read(
-    /// #         &mut self,
-    /// #         _bus_address: PhysicalLayerDeviceBusAddress,
-    /// #         _register: ClauseTwentyTwoRegister,
-    /// #     ) -> Result<u16, Infallible> {
+    /// #     fn read(&mut self, _: PhysicalLayerDeviceBusAddress, _register: ClauseTwentyTwoRegister) -> Result<u16, Infallible> {
     /// #         Ok(0x2210)
     /// #     }
-    /// #     fn write(
-    /// #         &mut self,
-    /// #         _bus_address: PhysicalLayerDeviceBusAddress,
-    /// #         _register: ClauseTwentyTwoRegister,
-    /// #         _value: u16,
-    /// #     ) -> Result<(), Infallible> {
+    /// #     fn write(&mut self, _: PhysicalLayerDeviceBusAddress, _register: ClauseTwentyTwoRegister, _value: u16) -> Result<(), Infallible> {
     /// #         Ok(())
     /// #     }
     /// # }
@@ -276,6 +239,7 @@ pub trait ManagementDataIo {
     ///
     /// The error of the first call of the window sequence that fails.
     ///
+    //
     /// # Examples
     ///
     /// ```
@@ -293,19 +257,10 @@ pub trait ManagementDataIo {
     /// # struct MemoryBus([u16; 32]);
     /// # impl ManagementDataIo for MemoryBus {
     /// #     type Error = Infallible;
-    /// #     fn read(
-    /// #         &mut self,
-    /// #         _bus_address: PhysicalLayerDeviceBusAddress,
-    /// #         register: ClauseTwentyTwoRegister,
-    /// #     ) -> Result<u16, Infallible> {
+    /// #     fn read(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister) -> Result<u16, Infallible> {
     /// #         Ok(self.0[usize::from(register.get())])
     /// #     }
-    /// #     fn write(
-    /// #         &mut self,
-    /// #         _bus_address: PhysicalLayerDeviceBusAddress,
-    /// #         register: ClauseTwentyTwoRegister,
-    /// #         value: u16,
-    /// #     ) -> Result<(), Infallible> {
+    /// #     fn write(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister, value: u16) -> Result<(), Infallible> {
     /// #         self.0[usize::from(register.get())] = value;
     /// #         Ok(())
     /// #     }
@@ -399,19 +354,10 @@ impl<T: ManagementDataIo + ?Sized> ManagementDataIo for &mut T {
 /// # struct MemoryBus([u16; 32]);
 /// # impl ManagementDataIo for MemoryBus {
 /// #     type Error = Infallible;
-/// #     fn read(
-/// #         &mut self,
-/// #         _bus_address: PhysicalLayerDeviceBusAddress,
-/// #         register: ClauseTwentyTwoRegister,
-/// #     ) -> Result<u16, Infallible> {
+/// #     fn read(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister) -> Result<u16, Infallible> {
 /// #         Ok(self.0[usize::from(register.get())])
 /// #     }
-/// #     fn write(
-/// #         &mut self,
-/// #         _bus_address: PhysicalLayerDeviceBusAddress,
-/// #         register: ClauseTwentyTwoRegister,
-/// #         value: u16,
-/// #     ) -> Result<(), Infallible> {
+/// #     fn write(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister, value: u16) -> Result<(), Infallible> {
 /// #         self.0[usize::from(register.get())] = value;
 /// #         Ok(())
 /// #     }
@@ -445,6 +391,7 @@ pub fn read_register<T: RegisterValue, B: ManagementDataIo + ?Sized>(
 ///
 /// The error of the clause 22 write, or of the clause 45 write, when it fails.
 ///
+//
 /// # Examples
 ///
 /// ```
@@ -462,19 +409,10 @@ pub fn read_register<T: RegisterValue, B: ManagementDataIo + ?Sized>(
 /// # struct MemoryBus([u16; 32]);
 /// # impl ManagementDataIo for MemoryBus {
 /// #     type Error = Infallible;
-/// #     fn read(
-/// #         &mut self,
-/// #         _bus_address: PhysicalLayerDeviceBusAddress,
-/// #         register: ClauseTwentyTwoRegister,
-/// #     ) -> Result<u16, Infallible> {
+/// #     fn read(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister) -> Result<u16, Infallible> {
 /// #         Ok(self.0[usize::from(register.get())])
 /// #     }
-/// #     fn write(
-/// #         &mut self,
-/// #         _bus_address: PhysicalLayerDeviceBusAddress,
-/// #         register: ClauseTwentyTwoRegister,
-/// #         value: u16,
-/// #     ) -> Result<(), Infallible> {
+/// #     fn write(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister, value: u16) -> Result<(), Infallible> {
 /// #         self.0[usize::from(register.get())] = value;
 /// #         Ok(())
 /// #     }
@@ -514,6 +452,7 @@ pub fn write_register<T: WritableRegisterValue, B: ManagementDataIo + ?Sized>(
 /// The error of the read when it fails, in which case nothing is written; otherwise the error of
 /// the write when it fails.
 ///
+//
 /// # Examples
 ///
 /// ```
@@ -530,19 +469,10 @@ pub fn write_register<T: WritableRegisterValue, B: ManagementDataIo + ?Sized>(
 /// # struct MemoryBus([u16; 32]);
 /// # impl ManagementDataIo for MemoryBus {
 /// #     type Error = Infallible;
-/// #     fn read(
-/// #         &mut self,
-/// #         _bus_address: PhysicalLayerDeviceBusAddress,
-/// #         register: ClauseTwentyTwoRegister,
-/// #     ) -> Result<u16, Infallible> {
+/// #     fn read(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister) -> Result<u16, Infallible> {
 /// #         Ok(self.0[usize::from(register.get())])
 /// #     }
-/// #     fn write(
-/// #         &mut self,
-/// #         _bus_address: PhysicalLayerDeviceBusAddress,
-/// #         register: ClauseTwentyTwoRegister,
-/// #         value: u16,
-/// #     ) -> Result<(), Infallible> {
+/// #     fn write(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister, value: u16) -> Result<(), Infallible> {
 /// #         self.0[usize::from(register.get())] = value;
 /// #         Ok(())
 /// #     }
@@ -586,6 +516,7 @@ pub fn modify_register<T: WritableRegisterValue, B: ManagementDataIo + ?Sized>(
 /// The error of the first of the five calls that fails. No later call is made. Register 13 is not
 /// restored, so it can still select the device and function of the failed access.
 ///
+//
 /// # Examples
 ///
 /// ```
@@ -604,19 +535,10 @@ pub fn modify_register<T: WritableRegisterValue, B: ManagementDataIo + ?Sized>(
 /// # struct ConstantBus;
 /// # impl ManagementDataIo for ConstantBus {
 /// #     type Error = Infallible;
-/// #     fn read(
-/// #         &mut self,
-/// #         _bus_address: PhysicalLayerDeviceBusAddress,
-/// #         _register: ClauseTwentyTwoRegister,
-/// #     ) -> Result<u16, Infallible> {
+/// #     fn read(&mut self, _: PhysicalLayerDeviceBusAddress, _register: ClauseTwentyTwoRegister) -> Result<u16, Infallible> {
 /// #         Ok(0x2210)
 /// #     }
-/// #     fn write(
-/// #         &mut self,
-/// #         _bus_address: PhysicalLayerDeviceBusAddress,
-/// #         _register: ClauseTwentyTwoRegister,
-/// #         _value: u16,
-/// #     ) -> Result<(), Infallible> {
+/// #     fn write(&mut self, _: PhysicalLayerDeviceBusAddress, _register: ClauseTwentyTwoRegister, _value: u16) -> Result<(), Infallible> {
 /// #         Ok(())
 /// #     }
 /// # }
@@ -664,6 +586,7 @@ pub fn read_through_access_window<B: ManagementDataIo + ?Sized>(
 /// The error of the first of the five calls that fails. No later call is made. Register 13 is not
 /// restored, so it can still select the device and function of the failed access.
 ///
+//
 /// # Examples
 ///
 /// ```
@@ -682,19 +605,10 @@ pub fn read_through_access_window<B: ManagementDataIo + ?Sized>(
 /// # struct MemoryBus([u16; 32]);
 /// # impl ManagementDataIo for MemoryBus {
 /// #     type Error = Infallible;
-/// #     fn read(
-/// #         &mut self,
-/// #         _bus_address: PhysicalLayerDeviceBusAddress,
-/// #         register: ClauseTwentyTwoRegister,
-/// #     ) -> Result<u16, Infallible> {
+/// #     fn read(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister) -> Result<u16, Infallible> {
 /// #         Ok(self.0[usize::from(register.get())])
 /// #     }
-/// #     fn write(
-/// #         &mut self,
-/// #         _bus_address: PhysicalLayerDeviceBusAddress,
-/// #         register: ClauseTwentyTwoRegister,
-/// #         value: u16,
-/// #     ) -> Result<(), Infallible> {
+/// #     fn write(&mut self, _: PhysicalLayerDeviceBusAddress, register: ClauseTwentyTwoRegister, value: u16) -> Result<(), Infallible> {
 /// #         self.0[usize::from(register.get())] = value;
 /// #         Ok(())
 /// #     }
